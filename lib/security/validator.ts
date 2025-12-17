@@ -70,16 +70,18 @@ export function validateEnv() {
   }
 
   validatedEnv = result.data;
+  console.log('✅ Environment validated successfully');
   return validatedEnv;
 }
 
 /**
  * Get validated environment config
- * Throws if not validated yet
+ * Auto-validates on first access
  */
 export function getEnv() {
   if (!validatedEnv) {
-    throw new Error('Environment not validated. Call validateEnv() first.');
+    // Auto-validate on first access
+    return validateEnv();
   }
   return validatedEnv;
 }

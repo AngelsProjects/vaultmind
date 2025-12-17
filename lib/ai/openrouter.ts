@@ -5,15 +5,6 @@ import { SYSTEM_PROMPT } from './system-prompt';
 import type { APIMessage, OpenRouterMessage } from '@/lib/types/chat';
 
 /**
- * OpenRouter provider-specific parameters
- */
-interface OpenRouterProviderParams {
-  anthropic?: {
-    reasoning_effort?: 'low' | 'medium' | 'high';
-  };
-}
-
-/**
  * Extended parameters for OpenRouter (includes non-standard OpenAI params)
  */
 interface OpenRouterExtendedParams extends ChatCompletionCreateParamsStreaming {
@@ -21,7 +12,9 @@ interface OpenRouterExtendedParams extends ChatCompletionCreateParamsStreaming {
   repetition_penalty?: number;
   min_p?: number;
   top_a?: number;
-  provider?: OpenRouterProviderParams;
+  reasoning?: {
+    effort: 'low' | 'medium' | 'high';
+  };
 }
 
 /**
@@ -37,10 +30,8 @@ function createOpenRouterClient() {
     'X-Title': env.OPENROUTER_APP_NAME,
   };
 
-  // Add reasoning transform if enabled
-  if (env.OPENROUTER_ENABLE_REASONING) {
-    headers['X-OpenRouter-Transforms'] = 'reasoning';
-  }
+  // Note: Reasoning transform is enabled via model selection
+  // Claude Sonnet 4.5 natively supports extended thinking
 
   return new OpenAI({
     apiKey: env.OPENROUTER_API_KEY,
@@ -89,16 +80,13 @@ export async function streamChatCompletion(
     ...(env.OPENROUTER_MAX_TOKENS > 0 && {
       max_tokens: env.OPENROUTER_MAX_TOKENS,
     }),
-  };
 
-  // Add reasoning parameters if enabled (provider-specific)
-  if (env.OPENROUTER_ENABLE_REASONING) {
-    params.provider = {
-      anthropic: {
-        reasoning_effort: env.OPENROUTER_REASONING_EFFORT,
+    ...(env.OPENROUTER_ENABLE_REASONING && {
+      reasoning: {
+        effort: env.OPENROUTER_REASONING_EFFORT,
       },
-    };
-  }
+    }),
+  };
 
   const stream = await client.chat.completions.create(params);
 
