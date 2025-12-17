@@ -1,0 +1,118 @@
+import type { SecretMatch } from '@/lib/types/chat';
+
+/**
+ * Secret detection patterns
+ * Each pattern targets common API keys, tokens, and credentials
+ */
+const SECRET_PATTERNS: Array<{
+  type: string;
+  pattern: RegExp;
+  description: string;
+}> = [
+  {
+    type: 'openai_api_key',
+    pattern: /sk-[a-zA-Z0-9]{20,}/gi,
+    description: 'OpenAI API Key',
+  },
+  {
+    type: 'openrouter_api_key',
+    pattern: /sk-or-v1-[a-zA-Z0-9-]{20,}/gi,
+    description: 'OpenRouter API Key',
+  },
+  {
+    type: 'anthropic_api_key',
+    pattern: /sk-ant-[a-zA-Z0-9-]{20,}/gi,
+    description: 'Anthropic API Key',
+  },
+  {
+    type: 'github_token',
+    pattern: /gh[pousr]_[A-Za-z0-9_]{36,}/gi,
+    description: 'GitHub Token',
+  },
+  {
+    type: 'aws_access_key',
+    pattern: /AKIA[0-9A-Z]{16}/gi,
+    description: 'AWS Access Key',
+  },
+  {
+    type: 'aws_secret_key',
+    pattern: /aws(.{0,20})?['\"][0-9a-zA-Z\/+]{40}['\"/]/gi,
+    description: 'AWS Secret Key',
+  },
+  {
+    type: 'private_key',
+    pattern: /-----BEGIN[ A-Z]*PRIVATE KEY-----/gi,
+    description: 'Private Key',
+  },
+  {
+    type: 'jwt',
+    pattern: /eyJ[A-Za-z0-9-_=]+\.eyJ[A-Za-z0-9-_=]+\.[A-Za-z0-9-_.+/=]*/gi,
+    description: 'JWT Token',
+  },
+  {
+    type: 'generic_api_key',
+    pattern: /api[_-]?key['\"]?\s*[:=]\s*['\"]?[a-zA-Z0-9-_]{20,}['\"]?/gi,
+    description: 'Generic API Key',
+  },
+  {
+    type: 'bearer_token',
+    pattern: /bearer\s+[a-zA-Z0-9\-._~+/]+=*/gi,
+    description: 'Bearer Token',
+  },
+  {
+    type: 'password',
+    pattern: /password['\"]?\s*[:=]\s*['\"]?[^\s'\"]{8,}['\"]?/gi,
+    description: 'Password',
+  },
+];
+
+/**
+ * Detect secrets in a single text string
+ */
+export function detectSecretsInText(text: string): SecretMatch[] {
+  const matches: SecretMatch[] = [];
+
+  for (const { type, pattern, description } of SECRET_PATTERNS) {
+    const regex = new RegExp(pattern);
+    let match;
+
+    while ((match = regex.exec(text)) !== null) {
+      matches.push({
+        type,
+        pattern: description,
+        position: match.index,
+      });
+    }
+  }
+
+  return matches;
+}
+
+/**
+ * Detect secrets across multiple messages
+ * Returns matches with message index for better error reporting
+ */
+export function detectSecretsInMessages(
+  messages: Array<{ content: string }>
+): SecretMatch[] {
+  const allMatches: SecretMatch[] = [];
+
+  messages.forEach((message, index) => {
+    const matches = detectSecretsInText(message.content);
+    matches.forEach((match) => {
+      allMatches.push({
+        ...match,
+        messageIndex: index,
+      });
+    });
+  });
+
+  return allMatches;
+}
+
+/**
+ * Check if text contains any secrets (fast boolean check)
+ */
+export function containsSecrets(text: string): boolean {
+  return SECRET_PATTERNS.some(({ pattern }) => pattern.test(text));
+}
