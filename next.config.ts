@@ -1,6 +1,9 @@
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
+  // Disable powered-by header
+  poweredByHeader: false,
+
   // Move from experimental to top-level
   serverExternalPackages: ['openai'],
 
@@ -9,13 +12,8 @@ const nextConfig: NextConfig = {
     ignoreBuildErrors: false,
   },
 
-  // ESLint during builds
-  eslint: {
-    ignoreDuringBuilds: false,
-  },
-
   // Disable telemetry (privacy-first)
-  telemetry: false,
+  // telemetry: false,
 
   // Enable strict mode for React
   reactStrictMode: true,
@@ -64,14 +62,6 @@ const nextConfig: NextConfig = {
       },
     ];
   },
-
- /*  // Disable powered-by header
-  poweredByHeader: false,
-
-  // Ensure server-only code isn't bundled to client
-  experimental: {
-    serverComponentsExternalPackages: ['openai'],
-  }, */
 };
 
 export default nextConfig;

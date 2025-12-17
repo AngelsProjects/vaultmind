@@ -38,8 +38,8 @@ function checkRateLimit(ip: string): {
   const hourWindow = 60 * 60 * 1000; // 1 hour
 
   const limits = {
-    perMinute: 10,
-    perHour: 100,
+    perMinute: parseInt(process.env.RATE_LIMIT_PER_MINUTE || '10'),
+    perHour: parseInt(process.env.RATE_LIMIT_PER_HOUR || '100'),
   };
 
   let state = rateLimitStore.get(ip);
@@ -115,9 +115,9 @@ if (typeof setInterval !== 'undefined') {
 }
 
 /**
- * Middleware function
+ * Proxy function (replaces middleware in Next.js 16+)
  */
-export function middleware(request: NextRequest) {
+export function proxy(request: NextRequest) {
   // Only apply to API routes
   if (request.nextUrl.pathname.startsWith('/api/')) {
     const ip = getClientIP(request);
