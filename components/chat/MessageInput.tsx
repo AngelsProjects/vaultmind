@@ -1,27 +1,34 @@
 'use client';
 
 import { useState, useRef, KeyboardEvent } from 'react';
-import { Button } from '@/components/ui/Button';
+import { FileUpload } from './FileUpload';
+import { AttachmentPreview } from './AttachmentPreview';
+import { Attachment } from '@/lib/types/chatv2';
 
 interface MessageInputProps {
-  onSendMessage: (content: string) => void;
+  onSendMessage: (content: string, attachments?: Attachment[]) => void;
   disabled?: boolean;
   onCancel?: (() => void) | undefined;
 }
 
 export function MessageInput({
   onSendMessage,
-  disabled = false,
+  disabled,
   onCancel,
 }: MessageInputProps) {
-  const [content, setContent] = useState('');
+  const [input, setInput] = useState('');
+  const [attachments, setAttachments] = useState<Attachment[]>([]);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  const handleSubmit = () => {
-    if (!content.trim() || disabled) return;
+  const handleSend = () => {
+    if ((!input.trim() && attachments.length === 0) || disabled) return;
 
-    onSendMessage(content);
-    setContent('');
+    onSendMessage(
+      input.trim(),
+      attachments.length > 0 ? attachments : undefined
+    );
+    setInput('');
+    setAttachments([]);
 
     // Reset textarea height
     if (textareaRef.current) {
@@ -30,55 +37,84 @@ export function MessageInput({
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    // Submit on Cmd+Enter or Ctrl+Enter
-    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+    if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
-      handleSubmit();
+      handleSend();
     }
   };
 
-  const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    setContent(e.target.value);
+  const handleInput = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    setInput(e.target.value);
 
     // Auto-resize textarea
-    const textarea = e.target;
-    textarea.style.height = 'auto';
-    textarea.style.height = `${Math.min(textarea.scrollHeight, 200)}px`;
+    e.target.style.height = 'auto';
+    e.target.style.height = `${e.target.scrollHeight}px`;
+  };
+
+  const handleFilesSelected = (newAttachments: Attachment[]) => {
+    setAttachments((prev) => [...prev, ...newAttachments]);
+  };
+
+  const removeAttachment = (id: string) => {
+    setAttachments((prev) => prev.filter((att) => att.id !== id));
   };
 
   return (
-    <div className='flex-1 flex gap-2'>
-      <textarea
-        ref={textareaRef}
-        value={content}
-        onChange={handleChange}
-        onKeyDown={handleKeyDown}
-        disabled={disabled}
-        placeholder='Type your message... (⌘/Ctrl + Enter to send)'
-        className='flex-1 resize-none rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed'
-        rows={1}
-        style={{ minHeight: '44px', maxHeight: '200px' }}
-      />
-
-      {onCancel !== undefined ? (
-        <Button
-          onClick={onCancel}
-          variant='danger'
-          disabled={!disabled}
-          size='md'
-        >
-          Cancel
-        </Button>
-      ) : (
-        <Button
-          onClick={handleSubmit}
-          disabled={disabled || !content.trim()}
-          variant='primary'
-          size='md'
-        >
-          Send
-        </Button>
+    <div className='flex-1'>
+      {/* Attachment previews */}
+      {attachments.length > 0 && (
+        <div className='flex flex-wrap gap-2 mb-2'>
+          {attachments.map((attachment) => (
+            <AttachmentPreview
+              key={attachment.id}
+              attachment={attachment}
+              onRemove={() => removeAttachment(attachment.id)}
+            />
+          ))}
+        </div>
       )}
+
+      {/* Input area */}
+      <div className='flex items-end gap-2'>
+        <FileUpload
+          onFilesSelected={handleFilesSelected}
+          disabled={!!disabled}
+        />
+
+        <textarea
+          ref={textareaRef}
+          value={input}
+          onChange={handleInput}
+          onKeyDown={handleKeyDown}
+          disabled={disabled}
+          placeholder={
+            attachments.length > 0
+              ? 'Add a message (optional)...'
+              : 'Type your message...'
+          }
+          className='flex-1 resize-none rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-black px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed max-h-32 overflow-y-auto'
+          rows={1}
+        />
+
+        {onCancel && disabled ? (
+          <button
+            type='button'
+            onClick={onCancel}
+            className='px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed text-sm font-medium'
+          >
+            Cancel
+          </button>
+        ) : (
+          <button
+            type='button'
+            onClick={handleSend}
+            disabled={disabled || (!input.trim() && attachments.length === 0)}
+            className='px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-sm font-medium'
+          >
+            Send
+          </button>
+        )}
+      </div>
     </div>
   );
 }

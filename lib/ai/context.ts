@@ -3,10 +3,11 @@ import type { Message, APIMessage } from '@/lib/types/chat';
 /**
  * Apply sliding window to conversation history
  * Keeps only the most recent N messages to prevent unbounded growth
+ * Default: 12 messages (as per Chat Memory setting)
  */
 export function applyContextWindow(
   messages: APIMessage[],
-  maxMessages: number = 20
+  maxMessages: number = 12
 ): APIMessage[] {
   if (messages.length <= maxMessages) {
     return messages;
@@ -39,6 +40,7 @@ export function estimateTokenCount(messages: Message[]): number {
 /**
  * Check if conversation is approaching token limits
  * Claude Sonnet 4.5 context window: 200k tokens
+ * Note: Verify actual context window size for this model
  */
 export function isApproachingTokenLimit(
   messages: Message[],

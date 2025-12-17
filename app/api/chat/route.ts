@@ -44,8 +44,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Apply context window (server-side safety check)
-    const windowedMessages = applyContextWindow(validated.messages, 20);
+    // Apply context window (server-side safety check - 12 messages)
+    const windowedMessages = applyContextWindow(validated.messages, 12);
 
     // Stream response from OpenRouter
     const stream = await streamChatCompletion(windowedMessages);

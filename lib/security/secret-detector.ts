@@ -1,4 +1,5 @@
 import type { SecretMatch } from '@/lib/types/chat';
+import { Attachment } from '../types/chatv2';
 
 /**
  * Secret detection patterns
@@ -115,4 +116,56 @@ export function detectSecretsInMessages(
  */
 export function containsSecrets(text: string): boolean {
   return SECRET_PATTERNS.some(({ pattern }) => pattern.test(text));
+}
+
+/**
+ * Detect secrets in file attachments
+ * Only scans text-based files
+ */
+export function detectSecretsInAttachment(
+  attachment: Attachment
+): SecretMatch[] {
+  // Only scan text files
+  if (
+    !attachment.type.startsWith('text/') &&
+    attachment.type !== 'application/json'
+  ) {
+    return [];
+  }
+
+  try {
+    // Decode base64 to text
+    const text = atob(attachment.data);
+    const matches = detectSecretsInText(text);
+
+    // Add file context to matches
+    return matches.map((match) => ({
+      ...match,
+      context: `File: ${attachment.name}`,
+    }));
+  } catch (error) {
+    console.error('Failed to scan attachment for secrets:', error);
+    return [];
+  }
+}
+
+/**
+ * Detect secrets in message with attachments
+ */
+export function detectSecretsInMessageContent(
+  content: string | { text: string; attachments: Attachment[] }
+): SecretMatch[] {
+  if (typeof content === 'string') {
+    return detectSecretsInText(content);
+  }
+
+  // Scan text
+  const textMatches = detectSecretsInText(content.text);
+
+  // Scan attachments
+  const attachmentMatches = content.attachments.flatMap((attachment) =>
+    detectSecretsInAttachment(attachment)
+  );
+
+  return [...textMatches, ...attachmentMatches];
 }

@@ -1,11 +1,13 @@
 'use client';
 
+import { FileUploadWarning } from './FileUploadWarning';
 import { useState, useRef } from 'react';
-import type { Message } from '@/lib/types/chat';
 import { MessageList } from './MessageList';
 import { MessageInput } from './MessageInput';
 import { ClearButton } from './ClearButton';
 import { parseSSEStream } from '@/lib/ai/streaming';
+import { isImageType, attachmentToDataURL } from '@/lib/utils/file-upload';
+import { APIMessage, Attachment, Message } from '@/lib/types/chatv2';
 
 export function ChatInterface() {
   const [messages, setMessages] = useState<Message[]>([]);
@@ -13,21 +15,78 @@ export function ChatInterface() {
   const [error, setError] = useState<string | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
 
-  // Apply client-side sliding window (20 messages)
+  // Apply client-side sliding window (12 messages to match Chat Memory setting)
   const applyWindow = (msgs: Message[]): Message[] => {
-    const MAX_MESSAGES = 20;
+    const MAX_MESSAGES = 12;
     if (msgs.length <= MAX_MESSAGES) return msgs;
     return msgs.slice(-MAX_MESSAGES);
   };
 
-  const handleSendMessage = async (content: string) => {
-    if (!content.trim() || isLoading) return;
+  /**
+   * Convert Message to APIMessage format
+   */
+  const messageToAPIMessage = (msg: Message): APIMessage => {
+    if (typeof msg.content === 'string') {
+      return {
+        role: msg.role,
+        content: msg.content,
+      };
+    }
 
-    // Add user message
+    // Handle attachments
+    const contentParts: Array<
+      | { type: 'text'; text: string }
+      | { type: 'image_url'; image_url: { url: string } }
+    > = [];
+
+    // Add text if present
+    if (msg.content.text) {
+      contentParts.push({ type: 'text', text: msg.content.text });
+    }
+
+    // Add attachments
+    msg.content.attachments.forEach((attachment) => {
+      if (isImageType(attachment.type)) {
+        contentParts.push({
+          type: 'image_url',
+          image_url: {
+            url: attachmentToDataURL(attachment),
+          },
+        });
+      } else {
+        // For text files, include content as text
+        try {
+          const text = atob(attachment.data);
+          contentParts.push({
+            type: 'text',
+            text: `File: ${attachment.name}\n\`\`\`\n${text}\n\`\`\``,
+          });
+        } catch (error) {
+          console.error('Failed to decode text file:', error);
+        }
+      }
+    });
+
+    return {
+      role: msg.role,
+      content: contentParts,
+    };
+  };
+
+  const handleSendMessage = async (
+    content: string,
+    attachments?: Attachment[]
+  ) => {
+    if ((!content.trim() && !attachments?.length) || isLoading) return;
+
+    // Create user message
     const userMessage: Message = {
       id: crypto.randomUUID(),
       role: 'user',
-      content: content.trim(),
+      content:
+        attachments && attachments.length > 0
+          ? { text: content.trim(), attachments }
+          : content.trim(),
       timestamp: Date.now(),
     };
 
@@ -35,14 +94,11 @@ export function ChatInterface() {
     setError(null);
     setIsLoading(true);
 
-    // Prepare messages for API (apply window before sending)
+    // Prepare messages for API
     const windowedMessages = applyWindow([...messages, userMessage]);
-    const apiMessages = windowedMessages.map(({ role, content }) => ({
-      role,
-      content,
-    }));
+    const apiMessages = windowedMessages.map(messageToAPIMessage);
 
-    // Create abort controller for this request
+    // Create abort controller
     abortControllerRef.current = new AbortController();
 
     try {
@@ -58,7 +114,7 @@ export function ChatInterface() {
         throw new Error(errorData.error || 'Request failed');
       }
 
-      // Create assistant message that will be updated with streamed content
+      // Create assistant message
       const assistantMessage: Message = {
         id: crypto.randomUUID(),
         role: 'assistant',
@@ -68,17 +124,14 @@ export function ChatInterface() {
 
       setMessages((prev) => [...prev, assistantMessage]);
 
-      // Process SSE stream
+      // Process stream
       let fullContent = '';
 
       for await (const chunk of parseSSEStream(response)) {
-        if (chunk.done) {
-          break;
-        }
+        if (chunk.done) break;
 
         fullContent += chunk.content;
 
-        // Update the assistant message with accumulated content
         setMessages((prev) => {
           const updated = [...prev];
           const lastMessage = updated[updated.length - 1];
@@ -99,7 +152,7 @@ export function ChatInterface() {
         setError('An unexpected error occurred');
       }
 
-      // Remove the empty assistant message if error occurred
+      // Remove empty assistant message
       setMessages((prev) => {
         const lastMessage = prev[prev.length - 1];
         if (
@@ -130,19 +183,17 @@ export function ChatInterface() {
 
   return (
     <div className='flex-1 flex flex-col max-w-5xl mx-auto w-full'>
-      {/* Messages area */}
+      <FileUploadWarning />
       <div className='flex-1 overflow-hidden'>
         <MessageList messages={messages} isLoading={isLoading} />
       </div>
 
-      {/* Error display */}
       {error && (
         <div className='px-4 py-2 bg-red-50 dark:bg-red-900/20 border-t border-red-200 dark:border-red-800'>
           <p className='text-sm text-red-600 dark:text-red-400'>⚠️ {error}</p>
         </div>
       )}
 
-      {/* Input area */}
       <div className='border-t border-gray-200 dark:border-gray-800 bg-white dark:bg-black'>
         <div className='px-4 py-3 flex items-end gap-2'>
           <MessageInput
