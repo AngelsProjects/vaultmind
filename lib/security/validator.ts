@@ -23,6 +23,33 @@ export function safeParseChatRequest(data: unknown) {
 const EnvSchema = z.object({
   OPENROUTER_API_KEY: z.string().min(1, 'OpenRouter API key is required'),
   OPENROUTER_MODEL: z.string().default('anthropic/claude-sonnet-4.5'),
+
+  // App configuration
+  OPENROUTER_APP_URL: z.string().url().default('http://localhost:3000'),
+  OPENROUTER_APP_NAME: z.string().default('Vaultmind'),
+
+  // Model parameters
+  OPENROUTER_MAX_TOKENS: z.coerce.number().default(0),
+  OPENROUTER_TEMPERATURE: z.coerce.number().min(0).max(2).default(0.25),
+  OPENROUTER_TOP_P: z.coerce.number().min(0).max(1).default(0.9),
+  OPENROUTER_TOP_K: z.coerce.number().default(50),
+  OPENROUTER_FREQUENCY_PENALTY: z.coerce.number().min(-2).max(2).default(0.3),
+  OPENROUTER_PRESENCE_PENALTY: z.coerce.number().min(-2).max(2).default(0.0),
+  OPENROUTER_REPETITION_PENALTY: z.coerce.number().min(0).max(2).default(1.1),
+  OPENROUTER_MIN_P: z.coerce.number().min(0).max(1).default(0.05),
+  OPENROUTER_TOP_A: z.coerce.number().min(0).max(1).default(0.0),
+
+  // Reasoning parameters
+  OPENROUTER_ENABLE_REASONING: z
+    .string()
+    .transform((val) => val === 'true')
+    .pipe(z.boolean())
+    .default(true),
+  OPENROUTER_REASONING_EFFORT: z
+    .enum(['low', 'medium', 'high'])
+    .default('high'),
+
+  // Rate limiting
   RATE_LIMIT_PER_MINUTE: z.coerce.number().default(10),
   RATE_LIMIT_PER_HOUR: z.coerce.number().default(100),
 });
