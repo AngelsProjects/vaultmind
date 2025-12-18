@@ -1,5 +1,5 @@
 import type { SecretMatch } from '@/lib/types/chat';
-import { Attachment, MessageContent } from '../types/chatv2';
+import { Attachment, MessageContent, APIContent } from '../types/chatv2';
 
 /**
  * Secret detection patterns
@@ -90,34 +90,48 @@ export function detectSecretsInText(text: string): SecretMatch[] {
 }
 
 /**
+ * Convert any content type to string for scanning
+ * Supports both MessageContent (UI) and APIContent (API) formats
+ */
+function contentToString(
+  content: MessageContent | APIContent | string
+): string {
+  if (typeof content === 'string') {
+    return content;
+  }
+
+  // Check if it's MessageContent format (has 'text' and 'attachments')
+  if ('text' in content && 'attachments' in content) {
+    return content.text;
+  }
+
+  // It's APIContent format (array of content parts)
+  if (Array.isArray(content)) {
+    return content
+      .map((part) => {
+        if (part.type === 'text') {
+          return part.text;
+        }
+        return '';
+      })
+      .join(' ');
+  }
+
+  return '';
+}
+
+/**
  * Detect secrets across multiple messages
  * Returns matches with message index for better error reporting
+ * Works with both MessageContent and APIContent formats
  */
 export function detectSecretsInMessages(
-  messages: Array<{ content: MessageContent }> // Using any since API messages have different content type
+  messages: Array<{ content: MessageContent | APIContent | string }>
 ): SecretMatch[] {
   const allMatches: SecretMatch[] = [];
 
   messages.forEach((message, index) => {
-    // Convert content to string for scanning
-    let textContent = '';
-
-    if (typeof message.content === 'string') {
-      textContent = message.content;
-    } else if (Array.isArray(message.content)) {
-      // Handle API format (array of content parts)
-      textContent = message.content
-        .map((part) => (part.type === 'text' ? part.text : ''))
-        .join(' ');
-    } else if (
-      message.content &&
-      typeof message.content === 'object' &&
-      'text' in message.content
-    ) {
-      // Handle UI format (with attachments)
-      textContent = message.content.text;
-    }
-
+    const textContent = contentToString(message.content);
     const matches = detectSecretsInText(textContent);
     matches.forEach((match) => {
       allMatches.push({
@@ -169,7 +183,7 @@ export function detectSecretsInAttachment(
 }
 
 /**
- * Detect secrets in message with attachments
+ * Detect secrets in message with attachments (UI format)
  */
 export function detectSecretsInMessageContent(
   content: string | { text: string; attachments: Attachment[] }

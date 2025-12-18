@@ -22,6 +22,7 @@ export function AttachmentPreview({
   return (
     <div className='relative inline-flex items-center gap-2 px-3 py-2 bg-gray-100 dark:bg-gray-800 rounded-lg'>
       {isImage && dataURL ? (
+        // eslint-disable-next-line @next/next/no-img-element
         <img
           src={dataURL}
           alt={attachment.name}

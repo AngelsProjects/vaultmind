@@ -35,7 +35,7 @@ export function FileUploadWarning() {
           </div>
           <button
             onClick={() => setDismissed(true)}
-            className='mt-3 text-sm font-medium text-yellow-800 dark:text-yellow-200 hover:underline'
+            className='mt-3 text-sm font-medium text-yellow-800 dark:text-yellow-200 hover:underline cursor-pointer'
           >
             Dismiss for this session
           </button>
