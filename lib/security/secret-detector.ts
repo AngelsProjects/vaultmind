@@ -90,6 +90,25 @@ export function detectSecretsInText(text: string): SecretMatch[] {
 }
 
 /**
+ * Convert Content to string for scanning
+ */
+function contentToString(content: Content): string {
+  if (typeof content === 'string') {
+    return content;
+  }
+
+  // For array of content parts, extract text
+  return content
+    .map((part) => {
+      if (part.type === 'text') {
+        return part.text;
+      }
+      return '';
+    })
+    .join(' ');
+}
+
+/**
  * Detect secrets across multiple messages
  * Returns matches with message index for better error reporting
  */
@@ -99,7 +118,8 @@ export function detectSecretsInMessages(
   const allMatches: SecretMatch[] = [];
 
   messages.forEach((message, index) => {
-    const matches = detectSecretsInText(message.content);
+    const textContent = contentToString(message.content);
+    const matches = detectSecretsInText(textContent);
     matches.forEach((match) => {
       allMatches.push({
         ...match,

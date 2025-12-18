@@ -1,8 +1,8 @@
-import OpenAI from 'openai';
-import type { ChatCompletionCreateParamsStreaming } from 'openai/resources/chat/completions';
+import {OpenRouter} from '@openrouter/sdk';
+import type { ChatCompletionCreateParamsStreaming } from '@openrouter/sdk/resources/chat/completions';
 import { getEnv } from '@/lib/security/validator';
-import { SYSTEM_PROMPT } from './system-prompt';
-import type { APIMessage, OpenRouterMessage } from '@/lib/types/chat';
+import { CUSTOM_SYSTEM_PROMPT_V1 } from './system-prompt';
+import type { APIMessage, OpenRouterMessage } from '@/lib/types/chatv2';
 
 /**
  * Extended parameters for OpenRouter (includes non-standard OpenAI params)
@@ -19,24 +19,17 @@ interface OpenRouterExtendedParams extends ChatCompletionCreateParamsStreaming {
 
 /**
  * Initialize OpenRouter client
- * Uses OpenAI SDK with OpenRouter base URL
+ * Uses native OpenRouter SDK
  */
 function createOpenRouterClient() {
   const env = getEnv();
 
-  // Build default headers
-  const headers: Record<string, string> = {
-    'HTTP-Referer': env.OPENROUTER_APP_URL,
-    'X-Title': env.OPENROUTER_APP_NAME,
-  };
-
-  // Note: Reasoning transform is enabled via model selection
-  // Claude Sonnet 4.5 natively supports extended thinking
-
-  return new OpenAI({
+  return new OpenRouter({
     apiKey: env.OPENROUTER_API_KEY,
-    baseURL: 'https://openrouter.ai/api/v1',
-    defaultHeaders: headers,
+    defaultHeaders: {
+      'HTTP-Referer': env.OPENROUTER_APP_URL,
+      'X-Title': env.OPENROUTER_APP_NAME,
+    },
   });
 }
 
@@ -52,7 +45,7 @@ export async function streamChatCompletion(
 
   // Inject system prompt
   const messagesWithSystem: OpenRouterMessage[] = [
-    { role: 'system', content: SYSTEM_PROMPT },
+    { role: 'system', content: CUSTOM_SYSTEM_PROMPT_V1 },
     ...messages,
   ];
 
@@ -81,6 +74,7 @@ export async function streamChatCompletion(
       max_tokens: env.OPENROUTER_MAX_TOKENS,
     }),
 
+    // Reasoning parameters (OpenRouter native support)
     ...(env.OPENROUTER_ENABLE_REASONING && {
       reasoning: {
         effort: env.OPENROUTER_REASONING_EFFORT,
@@ -90,7 +84,7 @@ export async function streamChatCompletion(
 
   const stream = await client.chat.completions.create(params);
 
-  // Transform OpenAI stream to web ReadableStream
+  // Transform OpenRouter stream to web ReadableStream
   return new ReadableStream({
     async start(controller) {
       try {
