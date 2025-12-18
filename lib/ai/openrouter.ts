@@ -1,7 +1,8 @@
 import { OpenRouter } from '@openrouter/sdk';
 import { getEnv } from '@/lib/security/validator';
 import { CUSTOM_SYSTEM_PROMPT_V1 } from './system-prompt';
-import type { APIMessage, OpenRouterMessage } from '@/lib/types/chatv2';
+import type { Profile } from '@/lib/types/profile';
+import { ChatGenerationParams, Message } from '@openrouter/sdk/models';
 
 /**
  * Initialize OpenRouter client
@@ -12,69 +13,78 @@ function createOpenRouterClient() {
   // The SDK may not support all these options, so we just use the basics
   return new OpenRouter({
     apiKey: env.OPENROUTER_API_KEY,
+
+    // Site headers
+    httpReferer: env.OPENROUTER_APP_URL,
+    xTitle: env.OPENROUTER_APP_NAME,
   });
 }
 
-/**
- * Stream chat completion from OpenRouter
- * Returns a ReadableStream that can be piped to Response
- */
-export async function streamChatCompletion(
-  messages: APIMessage[]
+export async function streamChatCompletionWithProfile(
+  messages: Message[],
+  profile?: Profile
 ): Promise<ReadableStream> {
   const client = createOpenRouterClient();
   const env = getEnv();
 
-  // Inject system prompt
-  const messagesWithSystem: OpenRouterMessage[] = [
-    { role: 'system', content: CUSTOM_SYSTEM_PROMPT_V1 },
+  // Use profile settings if available, otherwise fall back to env
+  const systemPrompt =
+    profile?.systemPrompt === 'custom' && profile?.customSystemPrompt
+      ? profile.customSystemPrompt
+      : CUSTOM_SYSTEM_PROMPT_V1;
+
+  const messagesWithSystem: Array<Message> = [
+    { role: 'system', content: systemPrompt },
     ...messages,
   ];
 
   // Build parameters - using any to bypass type issues with the SDK
-  const params: unknown = {
-    model: env.OPENROUTER_MODEL,
+  const params: ChatGenerationParams & {
+    top_k?: number;
+    repetition_penalty?: number;
+    min_p?: number;
+    top_a?: number;
+    reasoning?: {
+      effort: 'low' | 'medium' | 'high' | 'xhigh' | 'minimal' | 'none';
+    };
+  } = {
+    model: profile?.model || env.OPENROUTER_MODEL,
     messages: messagesWithSystem,
     stream: true,
 
     // Core sampling parameters
-    temperature: env.OPENROUTER_TEMPERATURE,
-    top_p: env.OPENROUTER_TOP_P,
+    temperature: profile?.temperature ?? env.OPENROUTER_TEMPERATURE,
+    topP: profile?.topP ?? env.OPENROUTER_TOP_P,
 
     // Penalty parameters
-    frequency_penalty: env.OPENROUTER_FREQUENCY_PENALTY,
-    presence_penalty: env.OPENROUTER_PRESENCE_PENALTY,
+    frequencyPenalty:
+      profile?.frequencyPenalty ?? env.OPENROUTER_FREQUENCY_PENALTY,
+    presencePenalty:
+      profile?.presencePenalty ?? env.OPENROUTER_PRESENCE_PENALTY,
 
-    // Additional sampling parameters (OpenRouter-specific)
-    top_k: env.OPENROUTER_TOP_K,
-    repetition_penalty: env.OPENROUTER_REPETITION_PENALTY,
-    min_p: env.OPENROUTER_MIN_P,
-    top_a: env.OPENROUTER_TOP_A,
+    // Additional sampling parameters
+    top_k: profile?.topK ?? env.OPENROUTER_TOP_K,
+    repetition_penalty:
+      profile?.repetitionPenalty ?? env.OPENROUTER_REPETITION_PENALTY,
+    min_p: profile?.minP ?? env.OPENROUTER_MIN_P,
+    top_a: profile?.topA ?? env.OPENROUTER_TOP_A,
 
-    // Max tokens (only if non-zero)
-    ...(env.OPENROUTER_MAX_TOKENS > 0 && {
-      max_tokens: env.OPENROUTER_MAX_TOKENS,
+    // Max tokens
+    ...((profile?.maxTokens || env.OPENROUTER_MAX_TOKENS) > 0 && {
+      max_tokens: profile?.maxTokens || env.OPENROUTER_MAX_TOKENS,
     }),
 
     // Reasoning parameters
-    ...(env.OPENROUTER_ENABLE_REASONING && {
+    ...((profile?.enableReasoning ?? env.OPENROUTER_ENABLE_REASONING) && {
       reasoning: {
-        effort: env.OPENROUTER_REASONING_EFFORT,
+        effort: profile?.reasoningEffort || env.OPENROUTER_REASONING_EFFORT,
       },
     }),
-
-    // Site headers for OpenRouter
-    headers: {
-      'HTTP-Referer': env.OPENROUTER_APP_URL,
-      'X-Title': env.OPENROUTER_APP_NAME,
-    },
   };
 
-  // Access the chat completions endpoint
-  // @ts-expect-error - SDK types might not be fully exposed yet
-  const stream = await client.chat.completions.create(params);
+  // Type assertion to work around SDK type issues
+  const stream = await client.chat.send(params);
 
-  // Transform OpenRouter stream to web ReadableStream
   return new ReadableStream({
     async start(controller) {
       try {
@@ -96,4 +106,14 @@ export async function streamChatCompletion(
       }
     },
   });
+}
+
+/**
+ * Stream chat completion from OpenRouter
+ * Returns a ReadableStream that can be piped to Response
+ */
+export async function streamChatCompletion(
+  messages: Message[]
+): Promise<ReadableStream> {
+  return streamChatCompletionWithProfile(messages);
 }

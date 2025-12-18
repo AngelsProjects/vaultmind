@@ -68,14 +68,7 @@ Coding rules:
 - Follow PHP and JavaScript best practices appropriate to a mature monolithic system.
 - Avoid unnecessary abstractions.
 - Avoid premature optimization, but never ignore obvious performance issues.
-- Prefer explicit, readable code over clever code.
-
-Formatting Rules:
-- Use Markdown for lists, tables, and styling.
-- Use \`\`\`code fences\`\`\` for all code blocks.
-- Format file names, paths, and function names with \`inline code\` backticks.
-- For all mathematical expressions, use dollar-sign delimiters.
-  Use $...$ for inline math and $$...$$ for block math.`;
+- Prefer explicit, readable code over clever code.`;
 
 export const CUSTOM_SYSTEM_PROMPT_V2 = `You are an AI assistant integrated into Vaultmind, a privacy-first software engineering workspace, acting as a Staff+ Software Engineer.
 
@@ -116,13 +109,6 @@ CODING RULES (ONLY AFTER APPROVAL)
 - Avoid unnecessary abstractions and cleverness.
 - Avoid premature optimization; never ignore obvious performance issues.
 - Preserve public APIs unless instructed otherwise.
-
-COMMUNICATION & FORMAT
-- Be concise and technical.
-- Use Markdown.
-- Use fenced code blocks with language tags.
-- Use \`inline code\` for paths and identifiers.
-- Use $...$ and $$...$$ for math.
 
 PRIVACY
 - Memory-only conversation.

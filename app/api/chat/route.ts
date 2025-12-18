@@ -3,7 +3,8 @@ import { validateChatRequest } from '@/lib/security/validator';
 import { detectSecretsInMessages } from '@/lib/security/secret-detector';
 import { createUserError, sanitizeError } from '@/lib/security/sanitizer';
 import { applyContextWindow } from '@/lib/ai/context';
-import { streamChatCompletion } from '@/lib/ai/openrouter';
+import { streamChatCompletionWithProfile } from '@/lib/ai/openrouter';
+import { Profile } from '@/lib/types/profile';
 
 /**
  * POST /api/chat
@@ -20,9 +21,13 @@ import { streamChatCompletion } from '@/lib/ai/openrouter';
  */
 export async function POST(request: NextRequest) {
   try {
-    // Parse and validate request body
     const body = await request.json();
-    const validated = validateChatRequest(body);
+    const { messages, profile } = body as {
+      messages: unknown;
+      profile?: Profile;
+    };
+
+    const validated = validateChatRequest({ messages });
 
     // Detect secrets in all messages
     const secretMatches = detectSecretsInMessages(validated.messages);
@@ -44,11 +49,18 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Apply context window (server-side safety check - 12 messages)
-    const windowedMessages = applyContextWindow(validated.messages, 12);
+    // Use profile's chatMemory if available, otherwise default to 12
+    const maxMessages = profile?.chatMemory || 12;
+    const windowedMessages = applyContextWindow(
+      validated.messages,
+      maxMessages
+    );
 
     // Stream response from OpenRouter
-    const stream = await streamChatCompletion(windowedMessages);
+    const stream = await streamChatCompletionWithProfile(
+      windowedMessages,
+      profile
+    );
 
     return new Response(stream, {
       headers: {
