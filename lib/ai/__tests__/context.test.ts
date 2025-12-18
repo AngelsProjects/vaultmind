@@ -5,7 +5,7 @@ import {
   estimateTokenCount,
   isApproachingTokenLimit,
 } from '../context';
-import type { Message, APIMessage } from '@/lib/types/chat';
+import type { Message, APIMessage } from '@/lib/types/chatv2';
 
 describe('Context Management', () => {
   describe('applyContextWindow', () => {
@@ -67,8 +67,18 @@ describe('Context Management', () => {
   describe('estimateTokenCount', () => {
     it('should estimate token count', () => {
       const messages: Message[] = [
-        { id: '1', role: 'user', content: 'a'.repeat(100) },
-        { id: '2', role: 'assistant', content: 'b'.repeat(100) },
+        {
+          id: '1',
+          role: 'user',
+          content: 'a'.repeat(100),
+          timestamp: Date.now(),
+        },
+        {
+          id: '2',
+          role: 'assistant',
+          content: 'b'.repeat(100),
+          timestamp: Date.now(),
+        },
       ];
 
       const count = estimateTokenCount(messages);
@@ -80,7 +90,12 @@ describe('Context Management', () => {
   describe('isApproachingTokenLimit', () => {
     it('should return false for small conversations', () => {
       const messages: Message[] = [
-        { id: '1', role: 'user', content: 'Short message' },
+        {
+          id: '1',
+          role: 'user',
+          content: 'Short message',
+          timestamp: Date.now(),
+        },
       ];
 
       expect(isApproachingTokenLimit(messages)).toBe(false);
@@ -93,6 +108,7 @@ describe('Context Management', () => {
           id: '1',
           role: 'user',
           content: 'a'.repeat(650000),
+          timestamp: Date.now(),
         },
       ];
 

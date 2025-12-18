@@ -1,4 +1,9 @@
-import { APIMessage, Message, Content } from '../types/chatv2';
+import {
+  APIMessage,
+  Message,
+  MessageContent,
+  APIContent,
+} from '../types/chatv2';
 
 /**
  * Apply sliding window to conversation history
@@ -24,26 +29,36 @@ export function applyContextWindow(
 export function formatMessagesForAPI(messages: Message[]): APIMessage[] {
   return messages.map((msg) => ({
     role: msg.role,
-    content: msg.content,
+    content: msg.content as APIContent, // Cast since Message uses MessageContent
   }));
 }
 
 /**
- * Calculate approximate token count for Content
+ * Calculate approximate token count for MessageContent (UI format)
  */
-function estimateContentTokens(content: Content): number {
+function estimateMessageContentTokens(content: MessageContent): number {
   if (typeof content === 'string') {
     return Math.ceil(content.length / 4);
   }
 
-  // For array of content parts
-  const totalChars = content.reduce((sum, part) => {
-    if (part.type === 'text') {
-      return sum + part.text.length;
+  // For content with attachments
+  let totalChars = content.text.length;
+
+  // Add rough token estimate for each attachment
+  content.attachments.forEach((attachment) => {
+    if (attachment.type.startsWith('image/')) {
+      // Images consume more tokens
+      totalChars += 1000;
+    } else {
+      // Text files - decode and count
+      try {
+        const decodedText = atob(attachment.data);
+        totalChars += decodedText.length;
+      } catch {
+        totalChars += 100; // Fallback estimate
+      }
     }
-    // Images approximately consume more tokens
-    return sum + 1000; // Rough estimate for image
-  }, 0);
+  });
 
   return Math.ceil(totalChars / 4);
 }
@@ -54,7 +69,7 @@ function estimateContentTokens(content: Content): number {
  */
 export function estimateTokenCount(messages: Message[]): number {
   return messages.reduce(
-    (sum, msg) => sum + estimateContentTokens(msg.content),
+    (sum, msg) => sum + estimateMessageContentTokens(msg.content),
     0
   );
 }

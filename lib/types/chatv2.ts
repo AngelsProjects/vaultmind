@@ -31,7 +31,8 @@ export const AttachmentSchema = z.object({
 export type Attachment = z.infer<typeof AttachmentSchema>;
 
 /**
- * Message content can be text or multimodal (text + attachments)
+ * Message content for UI (client-side)
+ * Can be simple text or text with attachments
  */
 export const MessageContentSchema = z.union([
   z.string(), // Simple text message
@@ -44,19 +45,7 @@ export const MessageContentSchema = z.union([
 export type MessageContent = z.infer<typeof MessageContentSchema>;
 
 /**
- * Chat message with support for attachments
- */
-export const MessageSchema = z.object({
-  id: z.string(),
-  role: z.enum(['user', 'assistant', 'system']),
-  content: MessageContentSchema,
-  timestamp: z.number(),
-});
-
-export type Message = z.infer<typeof MessageSchema>;
-
-/**
- * Content part schemas for multimodal messages
+ * Content part schemas for API (OpenAI/OpenRouter format)
  */
 export const TextContentPartSchema = z.object({
   type: z.literal('text'),
@@ -67,7 +56,6 @@ export const ImageContentPartSchema = z.object({
   type: z.literal('image_url'),
   image_url: z.object({
     url: z.string(),
-    // detail: z.enum(['low', 'high', 'auto']).optional(),
   }),
 });
 
@@ -76,17 +64,23 @@ export const ContentPartSchema = z.union([
   ImageContentPartSchema,
 ]);
 
-const content = z.union([z.string(), z.array(ContentPartSchema)])
+/**
+ * API content format (for OpenRouter/OpenAI)
+ */
+export const APIContentSchema = z.union([
+  z.string(),
+  z.array(ContentPartSchema),
+]);
+
+export type APIContent = z.infer<typeof APIContentSchema>;
 
 /**
  * API message format (for OpenRouter/OpenAI)
  */
 export const APIMessageSchema = z.object({
   role: z.enum(['user', 'assistant', 'system']),
-  content,
+  content: APIContentSchema,
 });
-
-export type Content = z.infer<typeof content>;
 
 export type APIMessage = z.infer<typeof APIMessageSchema>;
 
@@ -94,6 +88,20 @@ export type APIMessage = z.infer<typeof APIMessageSchema>;
  * OpenRouter message (same as API message)
  */
 export type OpenRouterMessage = APIMessage;
+
+/**
+ * Chat message with UI metadata (id, timestamp)
+ * Used for client-side message tracking
+ * Uses MessageContent (with attachments) instead of APIContent
+ */
+export const MessageSchema = z.object({
+  id: z.string(),
+  role: z.enum(['user', 'assistant', 'system']),
+  content: MessageContentSchema, // Use UI content format
+  timestamp: z.number().optional(),
+});
+
+export type Message = z.infer<typeof MessageSchema>;
 
 /**
  * Chat request body
