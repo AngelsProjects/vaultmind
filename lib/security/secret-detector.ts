@@ -1,5 +1,5 @@
 import type { SecretMatch } from '@/lib/types/chat';
-import { Attachment } from '../types/chatv2';
+import { Attachment, Content } from '../types/chatv2';
 
 /**
  * Secret detection patterns
@@ -94,7 +94,7 @@ export function detectSecretsInText(text: string): SecretMatch[] {
  * Returns matches with message index for better error reporting
  */
 export function detectSecretsInMessages(
-  messages: Array<{ content: string }>
+  messages: Array<{ content: Content }>
 ): SecretMatch[] {
   const allMatches: SecretMatch[] = [];
 

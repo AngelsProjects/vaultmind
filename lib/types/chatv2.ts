@@ -56,31 +56,42 @@ export const MessageSchema = z.object({
 export type Message = z.infer<typeof MessageSchema>;
 
 /**
- * API message format (simplified for OpenRouter)
+ * Content part schemas for multimodal messages
+ */
+export const TextContentPartSchema = z.object({
+  type: z.literal('text'),
+  text: z.string(),
+});
+
+export const ImageContentPartSchema = z.object({
+  type: z.literal('image_url'),
+  image_url: z.object({
+    url: z.string(),
+    // detail: z.enum(['low', 'high', 'auto']).optional(),
+  }),
+});
+
+export const ContentPartSchema = z.union([
+  TextContentPartSchema,
+  ImageContentPartSchema,
+]);
+
+const content = z.union([z.string(), z.array(ContentPartSchema)])
+
+/**
+ * API message format (for OpenRouter/OpenAI)
  */
 export const APIMessageSchema = z.object({
   role: z.enum(['user', 'assistant', 'system']),
-  content: z.union([
-    z.string(),
-    z.array(
-      z.union([
-        z.object({ type: z.literal('text'), text: z.string() }),
-        z.object({
-          type: z.literal('image_url'),
-          image_url: z.object({
-            url: z.string(), // data:image/...;base64,... format
-            detail: z.enum(['low', 'high', 'auto']).optional(),
-          }),
-        }),
-      ])
-    ),
-  ]),
+  content,
 });
+
+export type Content = z.infer<typeof content>;
 
 export type APIMessage = z.infer<typeof APIMessageSchema>;
 
 /**
- * OpenRouter message (includes system role)
+ * OpenRouter message (same as API message)
  */
 export type OpenRouterMessage = APIMessage;
 

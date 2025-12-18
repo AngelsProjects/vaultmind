@@ -1,10 +1,10 @@
 'use client';
 
-import { FileUploadWarning } from './FileUploadWarning';
 import { useState, useRef } from 'react';
 import { MessageList } from './MessageList';
 import { MessageInput } from './MessageInput';
 import { ClearButton } from './ClearButton';
+import { FileUploadWarning } from './FileUploadWarning';
 import { parseSSEStream } from '@/lib/ai/streaming';
 import { isImageType, attachmentToDataURL } from '@/lib/utils/file-upload';
 import { APIMessage, Attachment, Message } from '@/lib/types/chatv2';
@@ -26,6 +26,7 @@ export function ChatInterface() {
    * Convert Message to APIMessage format
    */
   const messageToAPIMessage = (msg: Message): APIMessage => {
+    // Simple text message
     if (typeof msg.content === 'string') {
       return {
         role: msg.role,
@@ -33,40 +34,53 @@ export function ChatInterface() {
       };
     }
 
-    // Handle attachments
+    // Message with attachments - build multimodal content array
     const contentParts: Array<
       | { type: 'text'; text: string }
-      | { type: 'image_url'; image_url: { url: string } }
+      | {
+          type: 'image_url';
+          image_url: { url: string; detail?: 'low' | 'high' | 'auto' };
+        }
     > = [];
 
-    // Add text if present
+    // Add text first (if present)
     if (msg.content.text) {
-      contentParts.push({ type: 'text', text: msg.content.text });
+      contentParts.push({
+        type: 'text',
+        text: msg.content.text,
+      });
     }
 
     // Add attachments
-    msg.content.attachments.forEach((attachment) => {
+    for (const attachment of msg.content.attachments) {
       if (isImageType(attachment.type)) {
+        // Add image
         contentParts.push({
           type: 'image_url',
           image_url: {
             url: attachmentToDataURL(attachment),
+            // detail: 'high', // Use high detail for better analysis
           },
         });
       } else {
-        // For text files, include content as text
+        // For text files, decode and add as text content
         try {
-          const text = atob(attachment.data);
+          const decodedText = atob(attachment.data);
           contentParts.push({
             type: 'text',
-            text: `File: ${attachment.name}\n\`\`\`\n${text}\n\`\`\``,
+            text: `[File: ${attachment.name}]\n\`\`\`\n${decodedText}\n\`\`\``,
           });
         } catch (error) {
           console.error('Failed to decode text file:', error);
+          contentParts.push({
+            type: 'text',
+            text: `[Error reading file: ${attachment.name}]`,
+          });
         }
       }
-    });
+    }
 
+    // Return the complete message with multimodal content
     return {
       role: msg.role,
       content: contentParts,
@@ -97,6 +111,12 @@ export function ChatInterface() {
     // Prepare messages for API
     const windowedMessages = applyWindow([...messages, userMessage]);
     const apiMessages = windowedMessages.map(messageToAPIMessage);
+
+    // Debug: Log the API payload
+    console.log(
+      'Sending to API:',
+      JSON.stringify({ messages: apiMessages }, null, 2)
+    );
 
     // Create abort controller
     abortControllerRef.current = new AbortController();
@@ -184,6 +204,7 @@ export function ChatInterface() {
   return (
     <div className='flex-1 flex flex-col max-w-5xl mx-auto w-full'>
       <FileUploadWarning />
+
       <div className='flex-1 overflow-hidden'>
         <MessageList messages={messages} isLoading={isLoading} />
       </div>

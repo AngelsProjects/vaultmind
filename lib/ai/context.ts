@@ -1,4 +1,5 @@
-import type { Message, APIMessage } from '@/lib/types/chat';
+import { APIMessage, Message } from '../types/chatv2';
+
 
 /**
  * Apply sliding window to conversation history

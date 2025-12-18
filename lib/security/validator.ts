@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ChatRequestSchema } from '@/lib/types/chat';
+import { ChatRequestSchema } from '../types/chatv2';
 
 /**
  * Validate incoming chat request
