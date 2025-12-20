@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef } from 'react';
+import { useState, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { MessageList } from './MessageList';
 import { MessageInput } from './MessageInput';
@@ -11,6 +11,7 @@ import { parseSSEStream } from '@/lib/ai/streaming';
 import { isImageType, attachmentToDataURL } from '@/lib/utils/file-upload';
 import { APIMessage, Attachment, Message } from '@/lib/types/chatv2';
 import { Profile } from '@/lib/types/profile';
+import { useStreamingMessage } from '@/lib/hooks/useStreamingMessage';
 
 interface ChatInterfaceProps {
   activeProfile: Profile | null;
@@ -21,19 +22,23 @@ export function ChatInterface({ activeProfile }: ChatInterfaceProps) {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
+  const { debouncedUpdate, cleanup } = useStreamingMessage();
 
   // Apply client-side sliding window based on profile's chatMemory setting
-  const applyWindow = (msgs: Message[]): Message[] => {
-    if (!activeProfile) return msgs;
-    const maxMessages = activeProfile.chatMemory;
-    if (msgs.length <= maxMessages) return msgs;
-    return msgs.slice(-maxMessages);
-  };
+  const applyWindow = useCallback(
+    (msgs: Message[]): Message[] => {
+      if (!activeProfile) return msgs;
+      const maxMessages = activeProfile.chatMemory;
+      if (msgs.length <= maxMessages) return msgs;
+      return msgs.slice(-maxMessages);
+    },
+    [activeProfile]
+  );
 
   /**
    * Convert Message to APIMessage format
    */
-  const messageToAPIMessage = (msg: Message): APIMessage => {
+  const messageToAPIMessage = useCallback((msg: Message): APIMessage => {
     // Simple text message
     if (typeof msg.content === 'string') {
       return {
@@ -92,7 +97,7 @@ export function ChatInterface({ activeProfile }: ChatInterfaceProps) {
       role: msg.role,
       content: contentParts,
     };
-  };
+  }, []);
 
   const handleSendMessage = async (
     content: string,
@@ -104,6 +109,9 @@ export function ChatInterface({ activeProfile }: ChatInterfaceProps) {
       !activeProfile
     )
       return;
+
+    // Cleanup any pending streaming updates
+    cleanup();
 
     // Create user message
     const userMessage: Message = {
@@ -133,7 +141,7 @@ export function ChatInterface({ activeProfile }: ChatInterfaceProps) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           messages: apiMessages,
-          profile: activeProfile, // Send active profile to API
+          profile: activeProfile,
         }),
         signal: abortControllerRef.current.signal,
       });
@@ -153,24 +161,28 @@ export function ChatInterface({ activeProfile }: ChatInterfaceProps) {
 
       setMessages((prev) => [...prev, assistantMessage]);
 
-      // Process stream
+      // Process stream with optimized updates
       let fullContent = '';
+      let chunkCount = 0;
 
       for await (const chunk of parseSSEStream(response)) {
         if (chunk.done) break;
 
         fullContent += chunk.content;
+        chunkCount++;
 
-        setMessages((prev) => {
-          const updated = [...prev];
-          const lastMessage = updated[updated.length - 1];
-          if (lastMessage && lastMessage.role === 'assistant') {
-            lastMessage.content = fullContent;
-          }
-          return updated;
-        });
+        // Update every 3 chunks or use debounced update
+        // This significantly reduces re-renders
+        const shouldUpdateImmediately = chunkCount % 3 === 0;
+
+        debouncedUpdate(setMessages, fullContent, shouldUpdateImmediately);
       }
+
+      // Final update with all content (immediate)
+      debouncedUpdate(setMessages, fullContent, true);
     } catch (err) {
+      cleanup();
+
       if (err instanceof Error) {
         if (err.name === 'AbortError') {
           setError('Request cancelled');
@@ -199,16 +211,18 @@ export function ChatInterface({ activeProfile }: ChatInterfaceProps) {
     }
   };
 
-  const handleClearConversation = () => {
+  const handleClearConversation = useCallback(() => {
+    cleanup();
     setMessages([]);
     setError(null);
-  };
+  }, [cleanup]);
 
-  const handleCancelRequest = () => {
+  const handleCancelRequest = useCallback(() => {
     if (abortControllerRef.current) {
       abortControllerRef.current.abort();
     }
-  };
+    cleanup();
+  }, [cleanup]);
 
   if (!activeProfile) {
     return (

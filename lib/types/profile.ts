@@ -20,14 +20,9 @@ export const FileParserEngineSchema = z.enum([
   'pdftext',
 ]);
 
-export const ReasoningEffortSchema = z.enum([
-  'xhigh',
-  'high',
-  'medium',
-  'low',
-  'minimal',
-  'none',
-]);
+export const ReasoningEffortSchema = z
+  .enum(['xhigh', 'high', 'medium', 'low', 'minimal', 'none'])
+  .optional();
 
 export const ProfileSchema = z.object({
   id: z.string(),
@@ -67,19 +62,18 @@ export const DEFAULT_PROFILE: Omit<Profile, 'id' | 'createdAt' | 'updatedAt'> =
     model: 'anthropic/claude-sonnet-4.5',
     provider: 'auto',
     fileParserEngine: 'native',
-    enableReasoning: true,
-    reasoningEffort: 'high',
+    enableReasoning: false,
     systemPrompt: 'based-on-model',
     customSystemPrompt: '',
     maxTokens: 0,
-    temperature: 0.25,
-    topP: 0.9,
-    topK: 50,
-    frequencyPenalty: 0.3,
-    presencePenalty: 0.0,
-    repetitionPenalty: 1.1,
-    minP: 0.05,
-    topA: 0.0,
+    temperature: 1,
+    topP: 1,
+    topK: 0,
+    frequencyPenalty: 0,
+    presencePenalty: 0,
+    repetitionPenalty: 1,
+    minP: 0,
+    topA: 0,
     chatMemory: 12,
     webSearch: false,
     pinnedModels: [],

@@ -25,6 +25,7 @@ export function MessageList({ messages, isLoading }: MessageListProps) {
         initial={{ opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}
         className='h-full flex items-center justify-center p-8'
+        data-message-list // Add this attribute
       >
         <div className='text-center max-w-2xl'>
           <motion.div
@@ -85,7 +86,10 @@ export function MessageList({ messages, isLoading }: MessageListProps) {
   }
 
   return (
-    <div className='h-full overflow-y-auto px-4 py-6 space-y-6'>
+    <div
+      className='h-full overflow-y-auto px-4 py-6 space-y-6'
+      data-message-list
+    >
       <AnimatePresence mode='popLayout'>
         {messages.map((message, index) => {
           const isUser = message.role === 'user';
@@ -108,7 +112,7 @@ export function MessageList({ messages, isLoading }: MessageListProps) {
               className={`flex ${
                 isUser ? 'justify-end' : 'justify-start'
               } relative`}
-              style={{ zIndex: messages.length - index }} // Higher z-index for earlier messages
+              style={{ zIndex: messages.length - index }}
             >
               <div
                 className={`max-w-[85%] sm:max-w-[75%] rounded-2xl overflow-hidden ${
