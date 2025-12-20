@@ -9,9 +9,10 @@ import {
   oneDark,
   oneLight,
 } from 'react-syntax-highlighter/dist/esm/styles/prism';
-import { useState, useRef, useEffect } from 'react';
-import { FiCheck, FiCopy } from 'react-icons/fi';
+import { useState, useRef, useEffect, useCallback, memo } from 'react';
+import { FiCheck, FiCopy, FiMaximize2, FiMinimize2 } from 'react-icons/fi';
 import { useTheme } from '@/lib/context/ThemeContext';
+import { StickyCodeHeader } from './StickyCodeHeader';
 import type { Components } from 'react-markdown';
 
 interface MarkdownRendererProps {
@@ -19,7 +20,7 @@ interface MarkdownRendererProps {
   className?: string;
 }
 
-export function MarkdownRenderer({
+export const MarkdownRenderer = memo(function MarkdownRenderer({
   content,
   className = '',
 }: MarkdownRendererProps) {
@@ -44,6 +45,7 @@ export function MarkdownRenderer({
       );
     },
 
+    // ... (keep all other components the same)
     // Headings with proper hierarchy
     h1({ children }) {
       return (
@@ -227,10 +229,10 @@ export function MarkdownRenderer({
       </ReactMarkdown>
     </div>
   );
-}
+});
 
-// Separate CodeBlock component with copy functionality
-function CodeBlock({
+// Enhanced CodeBlock component with global sticky header (memoized)
+const CodeBlock = memo(function CodeBlock({
   code,
   language,
   theme,
@@ -240,137 +242,215 @@ function CodeBlock({
   theme: 'light' | 'dark';
 }) {
   const [copied, setCopied] = useState(false);
-  const [isSticky, setIsSticky] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const headerRef = useRef<HTMLDivElement>(null);
-  const observerRef = useRef<IntersectionObserver | null>(null);
+  const [isExpanded, setIsExpanded] = useState(false);
+  const [showStickyHeader, setShowStickyHeader] = useState(false);
 
-  const handleCopy = async () => {
+  const codeBlockRef = useRef<HTMLDivElement>(null);
+  const staticHeaderRef = useRef<HTMLDivElement>(null);
+  const scrollCheckTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  // Count lines to determine if code is long
+  const lineCount = code.split('\n').length;
+  const isLongCode = lineCount > 15;
+
+  const handleCopy = useCallback(async () => {
     await navigator.clipboard.writeText(code);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
-  };
+  }, [code]);
+
+  const checkStickyHeaderVisibility = useCallback(() => {
+    if (!codeBlockRef.current || !staticHeaderRef.current || !isExpanded) {
+      setShowStickyHeader(false);
+      return;
+    }
+
+    const codeBlock = codeBlockRef.current;
+    const staticHeader = staticHeaderRef.current;
+
+    const codeBlockRect = codeBlock.getBoundingClientRect();
+    const staticHeaderRect = staticHeader.getBoundingClientRect();
+
+    const headerOffset = 72;
+    const threshold = headerOffset + 10;
+
+    const codeBlockInView =
+      codeBlockRect.top < window.innerHeight &&
+      codeBlockRect.bottom > threshold;
+    const staticHeaderScrolledPast = staticHeaderRect.top < threshold;
+    const codeBlockNotPast = codeBlockRect.bottom > threshold + 100;
+
+    setShowStickyHeader(
+      codeBlockInView && staticHeaderScrolledPast && codeBlockNotPast
+    );
+  }, [isExpanded]);
+
+  // Throttled scroll handler
+  const handleScroll = useCallback(() => {
+    if (scrollCheckTimeoutRef.current) {
+      return; // Skip if already scheduled
+    }
+
+    scrollCheckTimeoutRef.current = setTimeout(() => {
+      checkStickyHeaderVisibility();
+      scrollCheckTimeoutRef.current = null;
+    }, 50); // Throttle to 20fps
+  }, [checkStickyHeaderVisibility]);
 
   useEffect(() => {
-    const container = containerRef.current;
-    const header = headerRef.current;
+    if (!isExpanded) {
+      setShowStickyHeader(false);
+      return;
+    }
 
-    if (!container || !header) return;
+    const messageList = document.querySelector('[data-message-list]');
+    if (!messageList) return;
 
-    // Create intersection observer to detect when header should be sticky
-    observerRef.current = new IntersectionObserver(
-      ([entry]) => {
-        // Header is sticky when it's not fully visible at the top
-        setIsSticky(!entry.isIntersecting && entry.boundingClientRect.top < 0);
-      },
-      {
-        threshold: [1],
-        rootMargin: '-1px 0px 0px 0px', // Trigger just before it goes out of view
-      }
-    );
+    checkStickyHeaderVisibility();
 
-    observerRef.current.observe(header);
+    messageList.addEventListener('scroll', handleScroll, { passive: true });
+    window.addEventListener('resize', checkStickyHeaderVisibility);
 
     return () => {
-      if (observerRef.current) {
-        observerRef.current.disconnect();
+      messageList.removeEventListener('scroll', handleScroll);
+      window.removeEventListener('resize', checkStickyHeaderVisibility);
+
+      if (scrollCheckTimeoutRef.current) {
+        clearTimeout(scrollCheckTimeoutRef.current);
       }
     };
-  }, []);
+  }, [isExpanded, handleScroll, checkStickyHeaderVisibility]);
 
-  useEffect(() => {
-    const handleKeyPress = (e: KeyboardEvent) => {
-      // Ctrl/Cmd + Shift + C to copy code when focused on container
-      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'c') {
-        if (containerRef.current?.contains(document.activeElement)) {
-          e.preventDefault();
-          handleCopy();
-        }
-      }
-    };
-
-    document.addEventListener('keydown', handleKeyPress);
-    return () => document.removeEventListener('keydown', handleKeyPress);
-  }, []);
+  const maxHeight = isExpanded ? 'none' : isLongCode ? '500px' : 'none';
 
   return (
-    <div ref={containerRef} className='relative group my-4'>
-      {/* Sticky Header */}
+    <>
+      <StickyCodeHeader
+        language={language}
+        lineCount={lineCount}
+        isExpanded={isExpanded}
+        isLongCode={isLongCode}
+        copied={copied}
+        isVisible={showStickyHeader}
+        onCopy={handleCopy}
+        onToggleExpand={() => setIsExpanded(!isExpanded)}
+      />
+
       <div
-        ref={headerRef}
-        className={`sticky top-0 z-10 flex items-center justify-between px-4 py-2 bg-gray-800 dark:bg-gray-950 border-b border-gray-700 dark:border-gray-800 rounded-t-lg transition-all duration-200 ${
-          isSticky
-            ? 'shadow-lg shadow-black/20 backdrop-blur-sm bg-gray-800/95 dark:bg-gray-950/95'
-            : ''
-        }`}
+        ref={codeBlockRef}
+        className='my-4 rounded-lg border border-gray-700 dark:border-gray-800 overflow-hidden bg-gray-900 dark:bg-black shadow-lg'
       >
-        <div className='flex items-center gap-3'>
-          <span className='text-xs font-medium text-gray-300 dark:text-gray-400 uppercase tracking-wide'>
-            {language}
-          </span>
-          {isSticky && (
-            <span className='text-xs text-gray-500 dark:text-gray-600 animate-pulse'>
-              • Scrolling
+        <div
+          ref={staticHeaderRef}
+          className='flex items-center justify-between px-4 py-2.5 bg-gray-800 dark:bg-gray-950 border-b border-gray-700 dark:border-gray-800'
+        >
+          <div className='flex items-center gap-3'>
+            <span className='px-2 py-0.5 bg-gray-700 dark:bg-gray-900 text-gray-300 dark:text-gray-400 text-xs font-semibold uppercase tracking-wide rounded'>
+              {language}
             </span>
+            <span className='text-xs text-gray-500 dark:text-gray-600'>
+              {lineCount} {lineCount === 1 ? 'line' : 'lines'}
+            </span>
+            {isExpanded && (
+              <span className='text-xs text-green-400 dark:text-green-500'>
+                • Expanded
+              </span>
+            )}
+          </div>
+
+          <div className='flex items-center gap-2'>
+            {isLongCode && (
+              <button
+                onClick={() => setIsExpanded(!isExpanded)}
+                className='flex items-center gap-1.5 px-2.5 py-1 text-xs text-gray-300 hover:text-white bg-gray-700 hover:bg-gray-600 dark:bg-gray-800 dark:hover:bg-gray-700 rounded transition-colors'
+                title={isExpanded ? 'Collapse' : 'Expand'}
+              >
+                {isExpanded ? (
+                  <>
+                    <FiMinimize2 size={12} />
+                    <span>Collapse</span>
+                  </>
+                ) : (
+                  <>
+                    <FiMaximize2 size={12} />
+                    <span>Expand</span>
+                  </>
+                )}
+              </button>
+            )}
+
+            <button
+              onClick={handleCopy}
+              className={`flex items-center gap-1.5 px-2.5 py-1 text-xs transition-all rounded ${
+                copied
+                  ? 'text-green-400 bg-green-900/30 dark:bg-green-900/20'
+                  : 'text-gray-300 hover:text-white bg-gray-700 hover:bg-gray-600 dark:bg-gray-800 dark:hover:bg-gray-700'
+              }`}
+              title='Copy code'
+            >
+              {copied ? (
+                <>
+                  <FiCheck size={12} />
+                  <span className='font-medium'>Copied!</span>
+                </>
+              ) : (
+                <>
+                  <FiCopy size={12} />
+                  <span>Copy</span>
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+
+        <div
+          className='relative overflow-auto'
+          style={{
+            maxHeight: maxHeight,
+          }}
+        >
+          <SyntaxHighlighter
+            language={language}
+            style={theme === 'dark' ? oneDark : oneLight}
+            customStyle={{
+              margin: 0,
+              borderRadius: 0,
+              fontSize: '0.875rem',
+              lineHeight: '1.7',
+              paddingTop: '1rem',
+              paddingBottom: '1rem',
+              background: 'transparent',
+            }}
+            showLineNumbers
+            wrapLines
+            lineNumberStyle={{
+              minWidth: '3.5em',
+              paddingRight: '1em',
+              color: theme === 'dark' ? '#4B5563' : '#6B7280',
+              userSelect: 'none',
+              borderRight: '1px solid rgba(75, 85, 99, 0.3)',
+              marginRight: '1em',
+            }}
+          >
+            {code}
+          </SyntaxHighlighter>
+
+          {isLongCode && !isExpanded && (
+            <div className='absolute bottom-0 left-0 right-0 h-12 bg-gradient-to-t from-gray-900/80 via-gray-900/40 to-transparent pointer-events-none' />
           )}
         </div>
 
-        <button
-          onClick={handleCopy}
-          className={`flex items-center gap-1.5 px-2.5 py-1 text-xs transition-all ${
-            copied
-              ? 'text-green-400 bg-green-900/30'
-              : 'text-gray-300 hover:text-white bg-gray-700 hover:bg-gray-600 dark:bg-gray-800 dark:hover:bg-gray-700'
-          } rounded`}
-          title='Copy code'
-        >
-          {copied ? (
-            <>
-              <FiCheck size={12} />
-              <span>Copied!</span>
-            </>
-          ) : (
-            <>
-              <FiCopy size={12} />
-              <span>Copy</span>
-            </>
-          )}
-        </button>
-      </div>
-
-      {/* Code content */}
-      <div className='relative'>
-        <SyntaxHighlighter
-          language={language}
-          style={theme === 'dark' ? oneDark : oneLight}
-          customStyle={{
-            margin: 0,
-            borderTopLeftRadius: 0,
-            borderTopRightRadius: 0,
-            borderBottomLeftRadius: '0.5rem',
-            borderBottomRightRadius: '0.5rem',
-            fontSize: '0.875rem',
-            lineHeight: '1.7',
-            paddingTop: '1rem',
-            paddingBottom: '1rem',
-          }}
-          showLineNumbers
-          wrapLines
-          lineNumberStyle={{
-            minWidth: '3em',
-            paddingRight: '1em',
-            color: theme === 'dark' ? '#4B5563' : '#9CA3AF',
-            userSelect: 'none',
-          }}
-        >
-          {code}
-        </SyntaxHighlighter>
-
-        {/* Gradient fade at top when sticky */}
-        {isSticky && (
-          <div className='absolute top-0 left-0 right-0 h-8 bg-gradient-to-b from-gray-900/50 to-transparent pointer-events-none' />
+        {isLongCode && !isExpanded && (
+          <div className='px-4 py-2 bg-gray-800 dark:bg-gray-950 border-t border-gray-700 dark:border-gray-800 flex items-center justify-center'>
+            <button
+              onClick={() => setIsExpanded(true)}
+              className='text-xs text-gray-400 hover:text-gray-300 dark:text-gray-500 dark:hover:text-gray-400 transition-colors'
+            >
+              Click "Expand" to view all {lineCount} lines
+            </button>
+          </div>
         )}
       </div>
-    </div>
+    </>
   );
-}
+});
