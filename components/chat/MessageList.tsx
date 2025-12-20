@@ -105,7 +105,10 @@ export function MessageList({ messages, isLoading }: MessageListProps) {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
               transition={{ duration: 0.3, delay: index * 0.05 }}
-              className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}
+              className={`flex ${
+                isUser ? 'justify-end' : 'justify-start'
+              } relative`}
+              style={{ zIndex: messages.length - index }} // Higher z-index for earlier messages
             >
               <div
                 className={`max-w-[85%] sm:max-w-[75%] rounded-2xl overflow-hidden ${

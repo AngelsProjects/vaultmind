@@ -61,6 +61,13 @@ export const AI_TEST_PROMPTS = {
     'Explain Unicode, emojis, and internationalization with examples',
     'Show me nested blockquotes with code and math inside',
   ],
+  stickyHeaderTest: [
+    'Write a complete Express.js REST API with authentication, middleware, error handling, and database integration. Include at least 200 lines of code.',
+    'Create a full React component library with TypeScript. Include Button, Input, Modal, Table, and Form components with all props and styling.',
+    'Write a Python web scraper with error handling, retry logic, data validation, and export to CSV. Make it at least 150 lines.',
+    'Create a complete Dockerfile with multi-stage build, nginx configuration, and docker-compose.yml for a full-stack application.',
+    'Write a comprehensive SQL schema for an e-commerce platform with products, orders, users, payments, and inventory management.',
+  ],
 };
 
 // Helper to get random prompt

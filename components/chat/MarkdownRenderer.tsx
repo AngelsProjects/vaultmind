@@ -9,7 +9,7 @@ import {
   oneDark,
   oneLight,
 } from 'react-syntax-highlighter/dist/esm/styles/prism';
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { FiCheck, FiCopy } from 'react-icons/fi';
 import { useTheme } from '@/lib/context/ThemeContext';
 import type { Components } from 'react-markdown';
@@ -240,6 +240,10 @@ function CodeBlock({
   theme: 'light' | 'dark';
 }) {
   const [copied, setCopied] = useState(false);
+  const [isSticky, setIsSticky] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const headerRef = useRef<HTMLDivElement>(null);
+  const observerRef = useRef<IntersectionObserver | null>(null);
 
   const handleCopy = async () => {
     await navigator.clipboard.writeText(code);
@@ -247,16 +251,77 @@ function CodeBlock({
     setTimeout(() => setCopied(false), 2000);
   };
 
+  useEffect(() => {
+    const container = containerRef.current;
+    const header = headerRef.current;
+
+    if (!container || !header) return;
+
+    // Create intersection observer to detect when header should be sticky
+    observerRef.current = new IntersectionObserver(
+      ([entry]) => {
+        // Header is sticky when it's not fully visible at the top
+        setIsSticky(!entry.isIntersecting && entry.boundingClientRect.top < 0);
+      },
+      {
+        threshold: [1],
+        rootMargin: '-1px 0px 0px 0px', // Trigger just before it goes out of view
+      }
+    );
+
+    observerRef.current.observe(header);
+
+    return () => {
+      if (observerRef.current) {
+        observerRef.current.disconnect();
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    const handleKeyPress = (e: KeyboardEvent) => {
+      // Ctrl/Cmd + Shift + C to copy code when focused on container
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'c') {
+        if (containerRef.current?.contains(document.activeElement)) {
+          e.preventDefault();
+          handleCopy();
+        }
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyPress);
+    return () => document.removeEventListener('keydown', handleKeyPress);
+  }, []);
+
   return (
-    <div className='relative group my-4'>
-      {/* Language badge and copy button */}
-      <div className='flex items-center justify-between px-4 py-2 bg-gray-800 dark:bg-gray-950 border-b border-gray-700 dark:border-gray-800 rounded-t-lg'>
-        <span className='text-xs font-medium text-gray-300 dark:text-gray-400 uppercase tracking-wide'>
-          {language}
-        </span>
+    <div ref={containerRef} className='relative group my-4'>
+      {/* Sticky Header */}
+      <div
+        ref={headerRef}
+        className={`sticky top-0 z-10 flex items-center justify-between px-4 py-2 bg-gray-800 dark:bg-gray-950 border-b border-gray-700 dark:border-gray-800 rounded-t-lg transition-all duration-200 ${
+          isSticky
+            ? 'shadow-lg shadow-black/20 backdrop-blur-sm bg-gray-800/95 dark:bg-gray-950/95'
+            : ''
+        }`}
+      >
+        <div className='flex items-center gap-3'>
+          <span className='text-xs font-medium text-gray-300 dark:text-gray-400 uppercase tracking-wide'>
+            {language}
+          </span>
+          {isSticky && (
+            <span className='text-xs text-gray-500 dark:text-gray-600 animate-pulse'>
+              • Scrolling
+            </span>
+          )}
+        </div>
+
         <button
           onClick={handleCopy}
-          className='flex items-center gap-1.5 px-2.5 py-1 text-xs text-gray-300 hover:text-white bg-gray-700 hover:bg-gray-600 dark:bg-gray-800 dark:hover:bg-gray-700 rounded transition-colors'
+          className={`flex items-center gap-1.5 px-2.5 py-1 text-xs transition-all ${
+            copied
+              ? 'text-green-400 bg-green-900/30'
+              : 'text-gray-300 hover:text-white bg-gray-700 hover:bg-gray-600 dark:bg-gray-800 dark:hover:bg-gray-700'
+          } rounded`}
           title='Copy code'
         >
           {copied ? (
@@ -274,23 +339,38 @@ function CodeBlock({
       </div>
 
       {/* Code content */}
-      <SyntaxHighlighter
-        language={language}
-        style={theme === 'dark' ? oneDark : oneLight}
-        customStyle={{
-          margin: 0,
-          borderTopLeftRadius: 0,
-          borderTopRightRadius: 0,
-          borderBottomLeftRadius: '0.5rem',
-          borderBottomRightRadius: '0.5rem',
-          fontSize: '0.875rem',
-          lineHeight: '1.7',
-        }}
-        showLineNumbers
-        wrapLines
-      >
-        {code}
-      </SyntaxHighlighter>
+      <div className='relative'>
+        <SyntaxHighlighter
+          language={language}
+          style={theme === 'dark' ? oneDark : oneLight}
+          customStyle={{
+            margin: 0,
+            borderTopLeftRadius: 0,
+            borderTopRightRadius: 0,
+            borderBottomLeftRadius: '0.5rem',
+            borderBottomRightRadius: '0.5rem',
+            fontSize: '0.875rem',
+            lineHeight: '1.7',
+            paddingTop: '1rem',
+            paddingBottom: '1rem',
+          }}
+          showLineNumbers
+          wrapLines
+          lineNumberStyle={{
+            minWidth: '3em',
+            paddingRight: '1em',
+            color: theme === 'dark' ? '#4B5563' : '#9CA3AF',
+            userSelect: 'none',
+          }}
+        >
+          {code}
+        </SyntaxHighlighter>
+
+        {/* Gradient fade at top when sticky */}
+        {isSticky && (
+          <div className='absolute top-0 left-0 right-0 h-8 bg-gradient-to-b from-gray-900/50 to-transparent pointer-events-none' />
+        )}
+      </div>
     </div>
   );
 }
