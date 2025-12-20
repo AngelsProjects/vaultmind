@@ -98,7 +98,7 @@ export const MessageSchema = z.object({
   id: z.string(),
   role: z.enum(['user', 'assistant', 'system']),
   content: MessageContentSchema, // Use UI content format
-  timestamp: z.number().optional(),
+  timestamp: z.number()
 });
 
 export type Message = z.infer<typeof MessageSchema>;

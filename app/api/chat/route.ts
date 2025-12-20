@@ -30,7 +30,11 @@ export async function POST(request: NextRequest) {
     const validated = validateChatRequest({ messages });
 
     // Detect secrets in all messages
-    const secretMatches = detectSecretsInMessages(validated.messages);
+    const secretMatches = detectSecretsInMessages(
+      validated.messages.filter(
+        (message) => message.role === 'user' || message.role === 'system'
+      )
+    );
 
     if (secretMatches.length > 0) {
       const firstMatch = secretMatches[0]!;

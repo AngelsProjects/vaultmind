@@ -14,8 +14,8 @@ export function Header({ onOpenProfileManager, activeProfile }: HeaderProps) {
   const { theme, toggleTheme } = useTheme();
 
   return (
-    <header className='sticky top-0 z-30 border-b border-gray-200 dark:border-gray-800 bg-white/95 dark:bg-gray-900/95 backdrop-blur-lg shadow-sm'>
-      <div className='max-w-7xl mx-auto px-4 py-3'>
+    <header className='sticky top-0 z-30 border-b border-gray-200 dark:border-gray-800 bg-white/95 dark:bg-gray-900/95 backdrop-blur-lg shadow-sm h-[72px] flex items-center'>
+      <div className='max-w-7xl mx-auto px-4 w-full'>
         <div className='flex items-center justify-between'>
           {/* Logo and Title */}
           <motion.div
@@ -35,6 +35,20 @@ export function Header({ onOpenProfileManager, activeProfile }: HeaderProps) {
               </p>
             </div>
           </motion.div>
+
+          {/* Mobile Profile Indicator */}
+          {activeProfile && (
+            <motion.div
+              initial={{ opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
+              className='md:hidden flex items-center ml-1 gap-2 text-xs text-gray-600 dark:text-gray-400'
+            >
+              <FiUser size={12} />
+              <span className='block truncate max-w-30'>
+                {activeProfile.name}
+              </span>
+            </motion.div>
+          )}
 
           {/* Profile and Controls */}
           <motion.div
@@ -84,18 +98,6 @@ export function Header({ onOpenProfileManager, activeProfile }: HeaderProps) {
             </motion.button>
           </motion.div>
         </div>
-
-        {/* Mobile Profile Indicator */}
-        {activeProfile && (
-          <motion.div
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            className='md:hidden mt-2 flex items-center gap-2 text-xs text-gray-600 dark:text-gray-400'
-          >
-            <FiUser size={12} />
-            <span>{activeProfile.name}</span>
-          </motion.div>
-        )}
       </div>
     </header>
   );
