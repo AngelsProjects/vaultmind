@@ -11,7 +11,6 @@ import { parseSSEStream } from '@/lib/ai/streaming';
 import { isImageType, attachmentToDataURL } from '@/lib/utils/file-upload';
 import { APIMessage, Attachment, Message } from '@/lib/types/chatv2';
 import { Profile } from '@/lib/types/profile';
-import { getRandomPrompt } from '@/lib/constants/ai-test-prompts';
 
 interface ChatInterfaceProps {
   activeProfile: Profile | null;
@@ -220,7 +219,8 @@ export function ChatInterface({ activeProfile }: ChatInterfaceProps) {
   }
 
   return (
-    <div className='flex-1 flex flex-col max-w-7xl mx-auto w-full'>
+    <div className='flex-1 flex flex-col max-w-7xl mx-auto w-full overflow-hidden'>
+      {/* File Upload Warning - Scrolls with content */}
       <AnimatePresence>
         <motion.div
           initial={{ opacity: 0, y: -20 }}
@@ -231,17 +231,19 @@ export function ChatInterface({ activeProfile }: ChatInterfaceProps) {
         </motion.div>
       </AnimatePresence>
 
+      {/* Messages Area - Scrollable */}
       <div className='flex-1 overflow-hidden'>
         <MessageList messages={messages} isLoading={isLoading} />
       </div>
 
+      {/* Error Message - Above Input */}
       <AnimatePresence>
         {error && (
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 20 }}
-            className='mx-4 mb-2 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg'
+            className='mx-4 mb-2 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg shadow-sm'
           >
             <div className='flex items-start gap-2'>
               <span className='text-red-600 dark:text-red-400 text-lg'>⚠️</span>
@@ -250,7 +252,7 @@ export function ChatInterface({ activeProfile }: ChatInterfaceProps) {
               </p>
               <button
                 onClick={() => setError(null)}
-                className='text-red-400 hover:text-red-600 dark:hover:text-red-300'
+                className='text-red-400 hover:text-red-600 dark:hover:text-red-300 transition-colors'
               >
                 ×
               </button>
@@ -259,7 +261,13 @@ export function ChatInterface({ activeProfile }: ChatInterfaceProps) {
         )}
       </AnimatePresence>
 
-      <div className='border-t border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 backdrop-blur-lg bg-opacity-90 dark:bg-opacity-90'>
+      {/* Input Area - Sticky at bottom (above footer) */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.2 }}
+        className='sticky bottom-0 z-10 border-t border-gray-200 dark:border-gray-800 bg-white/95 dark:bg-gray-900/95 backdrop-blur-lg shadow-lg'
+      >
         <div className='px-4 py-3 flex items-end gap-2'>
           <MessageInput
             onSendMessage={handleSendMessage}
@@ -271,19 +279,8 @@ export function ChatInterface({ activeProfile }: ChatInterfaceProps) {
             disabled={isLoading || messages.length === 0}
             messageCount={messages.length}
           />
-          <button
-            onClick={() => {
-              const testPrompt = getRandomPrompt();
-              handleSendMessage(testPrompt);
-            }}
-            disabled={isLoading}
-            className='px-3 py-2 text-sm bg-purple-600 text-white rounded-lg hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed'
-            title='Send random test prompt'
-          >
-            Test AI
-          </button>
         </div>
-      </div>
+      </motion.div>
     </div>
   );
 }

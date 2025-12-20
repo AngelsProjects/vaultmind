@@ -14,7 +14,7 @@ export function Header({ onOpenProfileManager, activeProfile }: HeaderProps) {
   const { theme, toggleTheme } = useTheme();
 
   return (
-    <header className='border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 sticky top-0 z-30 backdrop-blur-lg bg-opacity-90 dark:bg-opacity-90'>
+    <header className='sticky top-0 z-30 border-b border-gray-200 dark:border-gray-800 bg-white/95 dark:bg-gray-900/95 backdrop-blur-lg shadow-sm'>
       <div className='max-w-7xl mx-auto px-4 py-3'>
         <div className='flex items-center justify-between'>
           {/* Logo and Title */}
@@ -23,7 +23,7 @@ export function Header({ onOpenProfileManager, activeProfile }: HeaderProps) {
             animate={{ opacity: 1, x: 0 }}
             className='flex items-center gap-3'
           >
-            <div className='w-8 h-8 bg-linear-to-br from-blue-500 to-purple-600 rounded-lg flex items-center justify-center'>
+            <div className='w-8 h-8 bg-gradient-to-br from-blue-500 to-purple-600 rounded-lg flex items-center justify-center shadow-lg shadow-blue-500/30'>
               <span className='text-white font-bold text-sm'>V</span>
             </div>
             <div>

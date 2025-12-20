@@ -24,6 +24,11 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* Smooth scrolling for all scrollable elements */
+* {
+  scroll-behavior: smooth;
+}
+
 /* Scrollbar styling */
 ::-webkit-scrollbar {
   width: 8px;
@@ -37,18 +42,30 @@ body {
 ::-webkit-scrollbar-thumb {
   background: rgba(128, 128, 128, 0.3);
   border-radius: 4px;
+  transition: background 0.2s;
 }
 
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(128, 128, 128, 0.5);
 }
 
+/* Dark mode scrollbar */
 .dark ::-webkit-scrollbar-thumb {
   background: rgba(255, 255, 255, 0.2);
 }
 
 .dark ::-webkit-scrollbar-thumb:hover {
   background: rgba(255, 255, 255, 0.3);
+}
+
+/* Firefox scrollbar */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(128, 128, 128, 0.3) transparent;
+}
+
+.dark * {
+  scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
 }
 
 /* Markdown content styling */
@@ -150,6 +167,17 @@ body {
   @apply bg-blue-200 dark:bg-blue-900 text-gray-900 dark:text-gray-100;
 }
 
+/* Prevent layout shift from sticky elements */
+.sticky {
+  position: -webkit-sticky;
+  position: sticky;
+}
+
+/* Ensure proper stacking context for sticky elements */
+.sticky {
+  will-change: transform;
+}
+
 /* Print styles */
 @media print {
   .no-print {
@@ -193,4 +221,23 @@ img {
 /* Prevent layout shift */
 .markdown-content img {
   @apply rounded-lg shadow-sm;
+}
+
+/* Backdrop blur support */
+@supports (backdrop-filter: blur(10px)) {
+  .backdrop-blur-lg {
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+  }
+}
+
+/* Fallback for browsers without backdrop-filter */
+@supports not (backdrop-filter: blur(10px)) {
+  .backdrop-blur-lg {
+    background-color: rgba(255, 255, 255, 0.98);
+  }
+
+  .dark .backdrop-blur-lg {
+    background-color: rgba(17, 24, 39, 0.98);
+  }
 }
