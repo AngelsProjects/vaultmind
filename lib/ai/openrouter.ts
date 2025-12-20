@@ -1,6 +1,6 @@
 import { OpenRouter } from '@openrouter/sdk';
 import { getEnv } from '@/lib/security/validator';
-import { CUSTOM_SYSTEM_PROMPT_V1 } from './system-prompt';
+import { DEFAULT_SYSTEM_PROMPT } from './system-prompt';
 import type { Profile } from '@/lib/types/profile';
 import { ChatGenerationParams, Message } from '@openrouter/sdk/models';
 
@@ -31,7 +31,7 @@ export async function streamChatCompletionWithProfile(
   const systemPrompt =
     profile?.systemPrompt === 'custom' && profile?.customSystemPrompt
       ? profile.customSystemPrompt
-      : CUSTOM_SYSTEM_PROMPT_V1;
+      : DEFAULT_SYSTEM_PROMPT;
 
   const messagesWithSystem: Array<Message> = [
     { role: 'system', content: systemPrompt },

@@ -57,6 +57,14 @@ export const POPULAR_MODELS: ModelInfo[] = [
     supportsReasoning: false,
   },
   {
+    id: 'google/gemini-3-pro-preview',
+    name: 'Gemini 3 Pro Preview',
+    provider: 'Google',
+    contextWindow: 1000000,
+    supportsVision: true,
+    supportsReasoning: false,
+  },
+  {
     id: 'google/gemini-flash-1.5',
     name: 'Gemini Flash 1.5',
     provider: 'Google',

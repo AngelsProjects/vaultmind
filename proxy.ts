@@ -146,7 +146,7 @@ export function proxy(request: NextRequest) {
     }
 
     // Enforce request size limit (50KB)
-    const contentLength = request.headers.get('content-length');
+    /* const contentLength = request.headers.get('content-length');
     if (contentLength && parseInt(contentLength) > 50 * 1024) {
       return NextResponse.json(
         {
@@ -156,7 +156,7 @@ export function proxy(request: NextRequest) {
         },
         { status: 413 }
       );
-    }
+    } */
   }
 
   return NextResponse.next();
