@@ -11,6 +11,7 @@ import { parseSSEStream } from '@/lib/ai/streaming';
 import { isImageType, attachmentToDataURL } from '@/lib/utils/file-upload';
 import { APIMessage, Attachment, Message } from '@/lib/types/chatv2';
 import { Profile } from '@/lib/types/profile';
+import { getRandomPrompt } from '@/lib/constants/ai-test-prompts';
 
 interface ChatInterfaceProps {
   activeProfile: Profile | null;
@@ -270,6 +271,17 @@ export function ChatInterface({ activeProfile }: ChatInterfaceProps) {
             disabled={isLoading || messages.length === 0}
             messageCount={messages.length}
           />
+          <button
+            onClick={() => {
+              const testPrompt = getRandomPrompt();
+              handleSendMessage(testPrompt);
+            }}
+            disabled={isLoading}
+            className='px-3 py-2 text-sm bg-purple-600 text-white rounded-lg hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed'
+            title='Send random test prompt'
+          >
+            Test AI
+          </button>
         </div>
       </div>
     </div>
