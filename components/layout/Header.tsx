@@ -23,7 +23,7 @@ export function Header({ onOpenProfileManager, activeProfile }: HeaderProps) {
             animate={{ opacity: 1, x: 0 }}
             className='flex items-center gap-3'
           >
-            <div className='w-8 h-8 bg-gradient-to-br from-blue-500 to-purple-600 rounded-lg flex items-center justify-center shadow-lg shadow-blue-500/30'>
+            <div className='w-8 h-8 bg-linear-to-br from-blue-500 to-purple-600 rounded-lg flex items-center justify-center shadow-lg shadow-blue-500/30'>
               <span className='text-white font-bold text-sm'>V</span>
             </div>
             <div>

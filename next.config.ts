@@ -4,7 +4,6 @@ const nextConfig: NextConfig = {
   // Disable powered-by header
   poweredByHeader: false,
 
-  // Move from experimental to top-level
   serverExternalPackages: ['openai'],
 
   // TypeScript strict mode

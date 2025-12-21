@@ -28,7 +28,7 @@ export default function Home() {
           animate={{ opacity: 1, scale: 1 }}
           className='text-center'
         >
-          <div className='w-16 h-16 bg-gradient-to-br from-blue-500 to-purple-600 rounded-2xl flex items-center justify-center mx-auto mb-4'>
+          <div className='w-16 h-16 bg-linear-to-br from-blue-500 to-purple-600 rounded-2xl flex items-center justify-center mx-auto mb-4'>
             <span className='text-white font-bold text-2xl'>V</span>
           </div>
           <div className='flex items-center gap-2 text-gray-600 dark:text-gray-400'>

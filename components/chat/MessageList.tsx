@@ -38,7 +38,7 @@ export function MessageList({ messages, isLoading }: MessageListProps) {
             initial={{ scale: 0 }}
             animate={{ scale: 1 }}
             transition={{ delay: 0.2, type: 'spring' }}
-            className='w-20 h-20 bg-gradient-to-br from-blue-500 to-purple-600 rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-lg shadow-blue-500/50'
+            className='w-20 h-20 bg-linear-to-br from-blue-500 to-purple-600 rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-lg shadow-blue-500/50'
           >
             <span className='text-white font-bold text-3xl'>V</span>
           </motion.div>
@@ -47,7 +47,7 @@ export function MessageList({ messages, isLoading }: MessageListProps) {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.3 }}
-            className='text-3xl font-bold mb-4 bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent'
+            className='text-3xl font-bold mb-4 bg-linear-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent'
           >
             Welcome to Vaultmind
           </motion.h2>
@@ -127,7 +127,7 @@ export function MessageList({ messages, isLoading }: MessageListProps) {
                 <div
                   className={`max-w-[85%] sm:max-w-[75%] rounded-2xl overflow-hidden ${
                     isUser
-                      ? 'bg-gradient-to-br from-blue-600 to-blue-700 text-white shadow-lg shadow-blue-500/20'
+                      ? 'bg-linear-to-br from-blue-600 to-blue-700 text-white shadow-lg shadow-blue-500/20'
                       : 'bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 border border-gray-200 dark:border-gray-700 shadow-sm'
                   }`}
                 >
@@ -143,7 +143,7 @@ export function MessageList({ messages, isLoading }: MessageListProps) {
                       className={`w-7 h-7 rounded-full flex items-center justify-center ${
                         isUser
                           ? 'bg-white/20 backdrop-blur-sm'
-                          : 'bg-gradient-to-br from-blue-500 to-purple-600'
+                          : 'bg-linear-to-br from-blue-500 to-purple-600'
                       }`}
                     >
                       {isUser ? (
@@ -184,13 +184,7 @@ export function MessageList({ messages, isLoading }: MessageListProps) {
                     {/* Text content */}
                     {content && (
                       <div className='text-sm'>
-                        {isUser ? (
-                          <p className='whitespace-pre-wrap wrap-break-word leading-relaxed'>
-                            {content}
-                          </p>
-                        ) : (
-                          <MarkdownRenderer content={content} />
-                        )}
+                        <MarkdownRenderer content={content} />
                       </div>
                     )}
                   </div>
@@ -209,7 +203,7 @@ export function MessageList({ messages, isLoading }: MessageListProps) {
           >
             <div className='bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl px-4 py-3 shadow-sm'>
               <div className='flex items-center gap-3'>
-                <div className='w-7 h-7 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center'>
+                <div className='w-7 h-7 rounded-full bg-linear-to-br from-blue-500 to-purple-600 flex items-center justify-center'>
                   <FiCpu size={14} className='text-white' />
                 </div>
                 <div className='flex gap-1'>
