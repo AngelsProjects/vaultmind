@@ -3,7 +3,7 @@
 import { useState, useRef, KeyboardEvent } from 'react';
 import { FileUpload } from './FileUpload';
 import { AttachmentPreview } from './AttachmentPreview';
-import { Attachment } from '@/lib/types/chatv2';
+import { Attachment } from '@/lib/types/chat';
 
 interface MessageInputProps {
   onSendMessage: (content: string, attachments?: Attachment[]) => void;

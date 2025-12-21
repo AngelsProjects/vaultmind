@@ -1,5 +1,9 @@
-import type { SecretMatch } from '@/lib/types/chat';
-import { Attachment, MessageContent, APIContent } from '../types/chatv2';
+import {
+  Attachment,
+  MessageContent,
+  APIContent,
+  SecretMatch,
+} from '../types/chat';
 
 /**
  * Secret detection patterns

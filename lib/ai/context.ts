@@ -3,7 +3,7 @@ import {
   Message,
   MessageContent,
   APIContent,
-} from '../types/chatv2';
+} from '../types/chat';
 
 /**
  * Apply sliding window to conversation history

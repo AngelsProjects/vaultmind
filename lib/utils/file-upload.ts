@@ -1,4 +1,4 @@
-import { Attachment, AttachmentType } from '../types/chatv2';
+import { Attachment, AttachmentType } from '../types/chat';
 
 /**
  * File size limits (in bytes)

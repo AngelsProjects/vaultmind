@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { FiPlus, FiEdit2, FiTrash2, FiX, FiCopy } from 'react-icons/fi';
 import { Profile, DEFAULT_PROFILE } from '@/lib/types/profile';
@@ -26,17 +26,13 @@ export function ProfileManager({
   onClose,
   onProfileChange,
 }: ProfileManagerProps) {
-  const [profiles, setProfiles] = useState<Profile[]>([]);
-  const [activeProfile, setActiveProfile] = useState<Profile | null>(null);
+  // Lazy initialization
+  const [profiles, setProfiles] = useState<Profile[]>(() => loadProfiles());
+  const [activeProfile, setActiveProfile] = useState<Profile | null>(() =>
+    getActiveProfile(loadProfiles())
+  );
   const [editingProfile, setEditingProfile] = useState<Profile | null>(null);
   const [isCreating, setIsCreating] = useState(false);
-
-  useEffect(() => {
-    const loadedProfiles = loadProfiles();
-    setProfiles(loadedProfiles);
-    const active = getActiveProfile(loadedProfiles);
-    setActiveProfile(active);
-  }, []);
 
   const handleCreateProfile = () => {
     const newProfile = createProfile(DEFAULT_PROFILE);

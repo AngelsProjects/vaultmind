@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { AttachmentPreview } from './AttachmentPreview';
 import { MarkdownRenderer } from './MarkdownRenderer';
 import { ScrollToBottomButton } from './ScrollToBottomButton';
-import { Message } from '@/lib/types/chatv2';
+import { Message } from '@/lib/types/chat';
 import { FiCpu, FiUser } from 'react-icons/fi';
 import { useSmartScroll } from '@/lib/hooks/useSmartScroll';
 
@@ -184,7 +184,7 @@ export function MessageList({ messages, isLoading }: MessageListProps) {
                     {/* Text content */}
                     {content && (
                       <div className='text-sm'>
-                        <MarkdownRenderer content={content} />
+                        <MarkdownRenderer content={content} isUser={isUser} />
                       </div>
                     )}
                   </div>

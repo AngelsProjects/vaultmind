@@ -10,17 +10,22 @@ import { loadProfiles, getActiveProfile } from '@/lib/utils/profile-storage';
 
 export default function Home() {
   const [isProfileManagerOpen, setIsProfileManagerOpen] = useState(false);
-  const [activeProfile, setActiveProfile] = useState<Profile | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
 
+  // Always start with null to match server render
+  const [activeProfile, setActiveProfile] = useState<Profile | null>(null);
+
+  // Load profile on client mount only
   useEffect(() => {
+    // Loading from localStorage must happen on client side only
+    // This prevents hydration mismatch since server doesn't have localStorage
     const profiles = loadProfiles();
     const active = getActiveProfile(profiles);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setActiveProfile(active);
-    setIsLoading(false);
   }, []);
 
-  if (isLoading) {
+  // Show loading state until profile is loaded
+  if (!activeProfile) {
     return (
       <div className='min-h-screen flex items-center justify-center bg-white dark:bg-gray-900'>
         <motion.div
@@ -42,7 +47,7 @@ export default function Home() {
   }
 
   return (
-    <main className='flex flex-col h-screen bg-gradient-to-b from-gray-50 to-white dark:from-gray-900 dark:to-black overflow-hidden'>
+    <main className='flex flex-col h-screen bg-linear-to-b from-gray-50 to-white dark:from-gray-900 dark:to-black overflow-hidden'>
       {/* Sticky Header */}
       <Header
         onOpenProfileManager={() => setIsProfileManagerOpen(true)}

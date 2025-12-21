@@ -5,7 +5,7 @@ import {
   estimateTokenCount,
   isApproachingTokenLimit,
 } from '../context';
-import type { Message, APIMessage } from '@/lib/types/chatv2';
+import type { Message, APIMessage } from '@/lib/types/chat';
 
 describe('Context Management', () => {
   describe('applyContextWindow', () => {

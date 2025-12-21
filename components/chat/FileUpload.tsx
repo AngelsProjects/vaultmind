@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react';
 import { processFile, ALLOWED_MIME_TYPES } from '@/lib/utils/file-upload';
-import { Attachment } from '@/lib/types/chatv2';
+import { Attachment } from '@/lib/types/chat';
 
 interface FileUploadProps {
   onFilesSelected: (attachments: Attachment[]) => void;

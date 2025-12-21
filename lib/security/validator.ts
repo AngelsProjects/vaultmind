@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ChatRequestSchema } from '../types/chatv2';
+import { ChatRequestSchema } from '../types/chat';
 
 /**
  * Validate incoming chat request
@@ -70,6 +70,7 @@ export function validateEnv() {
   }
 
   validatedEnv = result.data;
+  // eslint-disable-next-line no-console
   console.log('✅ Environment validated successfully');
   return validatedEnv;
 }

@@ -1,12 +1,13 @@
 import { useRef, useEffect, useCallback, useState } from 'react';
+import { Message } from '../types/chat';
 
 interface UseSmartScrollOptions {
-  threshold?: number; // How close to bottom is considered "at bottom"
+  threshold?: number;
   smooth?: boolean;
 }
 
 export function useSmartScroll(
-  messages: any[],
+  messages: Message[],
   isLoading: boolean,
   options: UseSmartScrollOptions = {}
 ) {

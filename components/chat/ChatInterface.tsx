@@ -9,7 +9,7 @@ import { FileUploadWarning } from './FileUploadWarning';
 import { MessageSkeleton } from '@/components/ui/SkeletonLoader';
 import { parseSSEStream } from '@/lib/ai/streaming';
 import { isImageType, attachmentToDataURL } from '@/lib/utils/file-upload';
-import { APIMessage, Attachment, Message } from '@/lib/types/chatv2';
+import { APIMessage, Attachment, Message } from '@/lib/types/chat';
 import { Profile } from '@/lib/types/profile';
 import { useStreamingMessage } from '@/lib/hooks/useStreamingMessage';
 

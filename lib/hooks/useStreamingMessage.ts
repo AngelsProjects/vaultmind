@@ -1,5 +1,5 @@
 import { useRef, useCallback } from 'react';
-
+import { Message } from '@/lib/types/chat';
 export function useStreamingMessage() {
   const streamingContentRef = useRef<string>('');
   const updateTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -7,7 +7,7 @@ export function useStreamingMessage() {
 
   const updateMessage = useCallback(
     (
-      setMessages: React.Dispatch<React.SetStateAction<any[]>>,
+      setMessages: React.Dispatch<React.SetStateAction<Message[]>>,
       content: string
     ) => {
       // Cancel any pending updates
@@ -35,7 +35,7 @@ export function useStreamingMessage() {
 
   const debouncedUpdate = useCallback(
     (
-      setMessages: React.Dispatch<React.SetStateAction<any[]>>,
+      setMessages: React.Dispatch<React.SetStateAction<Message[]>>,
       content: string,
       immediate: boolean = false
     ) => {

@@ -18,11 +18,13 @@ import type { Components } from 'react-markdown';
 interface MarkdownRendererProps {
   content: string;
   className?: string;
+  isUser?: boolean;
 }
 
 export const MarkdownRenderer = memo(function MarkdownRenderer({
   content,
   className = '',
+  isUser = false,
 }: MarkdownRendererProps) {
   const { theme } = useTheme();
 
@@ -52,42 +54,66 @@ export const MarkdownRenderer = memo(function MarkdownRenderer({
     // Headings with proper hierarchy
     h1({ children }) {
       return (
-        <h1 className='text-3xl font-bold mt-6 mb-4 text-gray-900 dark:text-gray-100 border-b border-gray-200 dark:border-gray-800 pb-2'>
+        <h1
+          className={`text-3xl font-bold mt-6 mb-4 ${
+            isUser && 'text-gray-900'
+          } dark:text-gray-100 border-b border-gray-200 dark:border-gray-800 pb-2`}
+        >
           {children}
         </h1>
       );
     },
     h2({ children }) {
       return (
-        <h2 className='text-2xl font-bold mt-5 mb-3 text-gray-900 dark:text-gray-100'>
+        <h2
+          className={`text-2xl font-bold mt-5 mb-3 ${
+            isUser && 'text-gray-900'
+          } dark:text-gray-100`}
+        >
           {children}
         </h2>
       );
     },
     h3({ children }) {
       return (
-        <h3 className='text-xl font-semibold mt-4 mb-2 text-gray-900 dark:text-gray-100'>
+        <h3
+          className={`text-xl font-semibold mt-4 mb-2 ${
+            isUser && 'text-gray-900'
+          } dark:text-gray-100`}
+        >
           {children}
         </h3>
       );
     },
     h4({ children }) {
       return (
-        <h4 className='text-lg font-semibold mt-3 mb-2 text-gray-900 dark:text-gray-100'>
+        <h4
+          className={`text-lg font-semibold mt-3 mb-2 ${
+            isUser && 'text-gray-900'
+          } dark:text-gray-100`}
+        >
           {children}
         </h4>
       );
     },
     h5({ children }) {
       return (
-        <h5 className='text-base font-semibold mt-2 mb-1 text-gray-900 dark:text-gray-100'>
+        <h5
+          className={`text-base font-semibold mt-2 mb-1 ${
+            isUser && 'text-gray-900'
+          } dark:text-gray-100`}
+        >
           {children}
         </h5>
       );
     },
     h6({ children }) {
       return (
-        <h6 className='text-sm font-semibold mt-2 mb-1 text-gray-700 dark:text-gray-300'>
+        <h6
+          className={`text-sm font-semibold mt-2 mb-1 ${
+            isUser && 'text-gray-700'
+          } dark:text-gray-300`}
+        >
           {children}
         </h6>
       );
@@ -96,7 +122,11 @@ export const MarkdownRenderer = memo(function MarkdownRenderer({
     // Paragraphs with proper spacing
     p({ children }) {
       return (
-        <p className='mb-4 leading-7 text-gray-800 dark:text-gray-200 last:mb-0'>
+        <p
+          className={`mb-4 leading-7 ${
+            isUser && 'text-gray-800'
+          } dark:text-gray-200 last:mb-0`}
+        >
           {children}
         </p>
       );
@@ -119,7 +149,11 @@ export const MarkdownRenderer = memo(function MarkdownRenderer({
     },
     li({ children }) {
       return (
-        <li className='leading-7 text-gray-800 dark:text-gray-200 pl-2'>
+        <li
+          className={`leading-7 ${
+            isUser && 'text-gray-800'
+          } dark:text-gray-200 pl-2`}
+        >
           {children}
         </li>
       );
@@ -250,6 +284,7 @@ const CodeBlock = memo(function CodeBlock({
   const codeBlockRef = useRef<HTMLDivElement>(null);
   const staticHeaderRef = useRef<HTMLDivElement>(null);
   const scrollCheckTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const isInitialMountRef = useRef(true);
 
   // Count lines to determine if code is long
   const lineCount = code.split('\n').length;
@@ -262,9 +297,9 @@ const CodeBlock = memo(function CodeBlock({
   }, [code]);
 
   const checkStickyHeaderVisibility = useCallback(() => {
+    // Don't show sticky header if not expanded
     if (!codeBlockRef.current || !staticHeaderRef.current || !isExpanded) {
-      setShowStickyHeader(false);
-      return;
+      return false;
     }
 
     const codeBlock = codeBlockRef.current;
@@ -282,9 +317,7 @@ const CodeBlock = memo(function CodeBlock({
     const staticHeaderScrolledPast = staticHeaderRect.top < threshold;
     const codeBlockNotPast = codeBlockRect.bottom > threshold + 100;
 
-    setShowStickyHeader(
-      codeBlockInView && staticHeaderScrolledPast && codeBlockNotPast
-    );
+    return codeBlockInView && staticHeaderScrolledPast && codeBlockNotPast;
   }, [isExpanded]);
 
   // Throttled scroll handler
@@ -294,28 +327,51 @@ const CodeBlock = memo(function CodeBlock({
     }
 
     scrollCheckTimeoutRef.current = setTimeout(() => {
-      checkStickyHeaderVisibility();
+      const shouldShow = checkStickyHeaderVisibility();
+      setShowStickyHeader(shouldShow);
       scrollCheckTimeoutRef.current = null;
     }, 50); // Throttle to 20fps
   }, [checkStickyHeaderVisibility]);
 
+  const handleToggleExpand = useCallback(() => {
+    setIsExpanded((prev) => {
+      const newValue = !prev;
+      // Reset sticky header when collapsing
+      if (!newValue) {
+        setShowStickyHeader(false);
+      }
+      return newValue;
+    });
+  }, []);
+
   useEffect(() => {
+    // Reset sticky header when collapsing (without effect)
     if (!isExpanded) {
-      setShowStickyHeader(false);
       return;
     }
 
     const messageList = document.querySelector('[data-message-list]');
     if (!messageList) return;
 
-    checkStickyHeaderVisibility();
+    // Skip initial check to avoid setState in effect
+    if (!isInitialMountRef.current) {
+      // Use setTimeout to defer setState
+      const timeoutId = setTimeout(() => {
+        const shouldShow = checkStickyHeaderVisibility();
+        setShowStickyHeader(shouldShow);
+      }, 0);
+
+      return () => clearTimeout(timeoutId);
+    }
+
+    isInitialMountRef.current = false;
 
     messageList.addEventListener('scroll', handleScroll, { passive: true });
-    window.addEventListener('resize', checkStickyHeaderVisibility);
+    window.addEventListener('resize', handleScroll);
 
     return () => {
       messageList.removeEventListener('scroll', handleScroll);
-      window.removeEventListener('resize', checkStickyHeaderVisibility);
+      window.removeEventListener('resize', handleScroll);
 
       if (scrollCheckTimeoutRef.current) {
         clearTimeout(scrollCheckTimeoutRef.current);
@@ -335,7 +391,7 @@ const CodeBlock = memo(function CodeBlock({
         copied={copied}
         isVisible={showStickyHeader}
         onCopy={handleCopy}
-        onToggleExpand={() => setIsExpanded(!isExpanded)}
+        onToggleExpand={handleToggleExpand}
       />
 
       <div
@@ -363,7 +419,7 @@ const CodeBlock = memo(function CodeBlock({
           <div className='flex items-center gap-2'>
             {isLongCode && (
               <button
-                onClick={() => setIsExpanded(!isExpanded)}
+                onClick={handleToggleExpand}
                 className='flex items-center gap-1.5 px-2.5 py-1 text-xs text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 rounded transition-colors'
                 title={isExpanded ? 'Collapse' : 'Expand'}
               >
@@ -468,7 +524,7 @@ const CodeBlock = memo(function CodeBlock({
         {isLongCode && !isExpanded && (
           <div className='px-4 py-2 bg-gray-100 dark:bg-gray-800 border-t border-gray-300 dark:border-gray-700 flex items-center justify-center'>
             <button
-              onClick={() => setIsExpanded(true)}
+              onClick={handleToggleExpand}
               className='text-xs text-gray-600 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-300 transition-colors'
             >
               Click &quot;Expand&quot; to view all {lineCount} lines

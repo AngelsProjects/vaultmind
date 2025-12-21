@@ -63,13 +63,13 @@ export function Message({ message }: MessageProps) {
         </div>
 
         {isUser ? (
-          <div className='whitespace-pre-wrap break-words'>
-            {message.content}
+          <div className='whitespace-pre-wrap wrap-break-word'>
+            {message.content as string}
           </div>
         ) : (
           <div className='markdown prose-sm'>
             <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
-              {message.content}
+              {message.content as string}
             </ReactMarkdown>
           </div>
         )}

@@ -1,6 +1,6 @@
 'use client';
 
-import { Attachment } from '@/lib/types/chatv2';
+import { Attachment } from '@/lib/types/chat';
 import {
   attachmentToDataURL,
   formatFileSize,
