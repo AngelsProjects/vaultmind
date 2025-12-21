@@ -28,7 +28,11 @@ export const MarkdownRenderer = memo(function MarkdownRenderer({
 
   const components: Components = {
     // Code blocks with syntax highlighting and copy button
-    code({ node, inline, className, children, ...props }) {
+    code(props) {
+      const { className, children, ...rest } = props;
+      // Explicitly check for inline prop
+      const inline = 'inline' in props ? props.inline : false;
+
       const match = /language-(\w+)/.exec(className || '');
       const language = match ? match[1] : '';
       const code = String(children).replace(/\n$/, '');
@@ -38,7 +42,7 @@ export const MarkdownRenderer = memo(function MarkdownRenderer({
       ) : (
         <code
           className='px-1.5 py-0.5 mx-0.5 bg-gray-100 dark:bg-gray-800 text-pink-600 dark:text-pink-400 rounded text-[0.875em] font-mono border border-gray-200 dark:border-gray-700'
-          {...props}
+          {...rest}
         >
           {children}
         </code>
@@ -230,7 +234,6 @@ export const MarkdownRenderer = memo(function MarkdownRenderer({
   );
 });
 
-// Enhanced CodeBlock component with global sticky header (memoized)
 const CodeBlock = memo(function CodeBlock({
   code,
   language,
@@ -333,7 +336,6 @@ const CodeBlock = memo(function CodeBlock({
         isVisible={showStickyHeader}
         onCopy={handleCopy}
         onToggleExpand={() => setIsExpanded(!isExpanded)}
-        theme={theme}
       />
 
       <div
@@ -427,6 +429,7 @@ const CodeBlock = memo(function CodeBlock({
               minWidth: '3.5em',
               paddingRight: '1em',
               color: theme === 'dark' ? '#6B7280' : '#9CA3AF',
+              backgroundColor: 'transparent',
               userSelect: 'none',
               borderRight: `1px solid ${
                 theme === 'dark'
@@ -435,12 +438,30 @@ const CodeBlock = memo(function CodeBlock({
               }`,
               marginRight: '1em',
             }}
+            lineNumberContainerStyle={{
+              backgroundColor: 'transparent',
+              float: 'left',
+              paddingRight: '0',
+            }}
+            codeTagProps={{
+              style: {
+                backgroundColor: 'transparent',
+              },
+            }}
+            PreTag={({ children, ...props }) => (
+              <pre
+                {...props}
+                style={{ ...props.style, backgroundColor: 'transparent' }}
+              >
+                {children}
+              </pre>
+            )}
           >
             {code}
           </SyntaxHighlighter>
 
           {isLongCode && !isExpanded && (
-            <div className='absolute bottom-0 left-0 right-0 h-12 bg-gradient-to-t from-gray-50/95 dark:from-gray-900/95 via-gray-50/60 dark:via-gray-900/60 to-transparent pointer-events-none' />
+            <div className='absolute bottom-0 left-0 right-0 h-12 bg-linear-to-t from-gray-50/95 dark:from-gray-900/95 via-gray-50/60 dark:via-gray-900/60 to-transparent pointer-events-none' />
           )}
         </div>
 
@@ -450,7 +471,7 @@ const CodeBlock = memo(function CodeBlock({
               onClick={() => setIsExpanded(true)}
               className='text-xs text-gray-600 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-300 transition-colors'
             >
-              Click "Expand" to view all {lineCount} lines
+              Click &quot;Expand&quot; to view all {lineCount} lines
             </button>
           </div>
         )}

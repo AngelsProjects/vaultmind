@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { FiCheck, FiCopy, FiMinimize2, FiMaximize2 } from 'react-icons/fi';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -14,7 +14,6 @@ interface StickyCodeHeaderProps {
   isVisible: boolean;
   onCopy: () => void;
   onToggleExpand: () => void;
-  theme: 'light' | 'dark';
 }
 
 export function StickyCodeHeader({
@@ -26,15 +25,12 @@ export function StickyCodeHeader({
   isVisible,
   onCopy,
   onToggleExpand,
-  theme,
 }: StickyCodeHeaderProps) {
-  const [mounted, setMounted] = useState(false);
+  // Use lazy initializer to check if we're on client
+  const [isBrowser] = useState(() => typeof window !== 'undefined');
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  if (!mounted) return null;
+  // Don't render portal on server
+  if (!isBrowser) return null;
 
   return createPortal(
     <AnimatePresence>

@@ -7,10 +7,9 @@ import {
   TEST_MESSAGES,
   EDGE_CASE_CATEGORIES,
 } from '@/lib/constants/test-messages';
-import { FiCheck, FiX, FiChevronDown, FiChevronRight } from 'react-icons/fi';
+import { FiCheck, FiChevronDown, FiChevronRight } from 'react-icons/fi';
 
 type TestCategory = keyof typeof TEST_MESSAGES;
-type EdgeCaseCategory = keyof typeof EDGE_CASE_CATEGORIES;
 
 export default function TestPage() {
   const [selectedTest, setSelectedTest] = useState<TestCategory>('headers');
@@ -170,7 +169,7 @@ export default function TestPage() {
                 </h3>
               </div>
               <div className='p-4'>
-                <pre className='text-sm text-gray-800 dark:text-gray-200 font-mono whitespace-pre-wrap break-words bg-gray-50 dark:bg-gray-900 p-4 rounded-lg overflow-x-auto'>
+                <pre className='text-sm text-gray-800 dark:text-gray-200 font-mono whitespace-pre-wrap wrap-break-word bg-gray-50 dark:bg-gray-900 p-4 rounded-lg overflow-x-auto'>
                   {customMarkdown || TEST_MESSAGES[selectedTest]}
                 </pre>
               </div>

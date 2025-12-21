@@ -5,6 +5,7 @@ import { createUserError, sanitizeError } from '@/lib/security/sanitizer';
 import { applyContextWindow } from '@/lib/ai/context';
 import { streamChatCompletionWithProfile } from '@/lib/ai/openrouter';
 import { Profile } from '@/lib/types/profile';
+import type { Message } from '@openrouter/sdk/models';
 
 /**
  * POST /api/chat
@@ -60,9 +61,12 @@ export async function POST(request: NextRequest) {
       maxMessages
     );
 
+    // Type assertion to ensure compatibility with OpenRouter SDK
+    const typedMessages = windowedMessages as Message[];
+
     // Stream response from OpenRouter
     const stream = await streamChatCompletionWithProfile(
-      windowedMessages,
+      typedMessages,
       profile
     );
 

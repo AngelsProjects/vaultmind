@@ -87,14 +87,18 @@ export function useSmartScroll(
 
   // Auto-scroll when messages change (only if at bottom)
   useEffect(() => {
+    let timeoutId: NodeJS.Timeout;
+
     if (shouldAutoScroll) {
       // Small delay to ensure DOM has updated
-      const timeoutId = setTimeout(() => {
+      timeoutId = setTimeout(() => {
         scrollToBottom();
       }, 10);
-
-      return () => clearTimeout(timeoutId);
     }
+
+    return () => {
+      if (timeoutId) clearTimeout(timeoutId);
+    };
   }, [messages, isLoading, shouldAutoScroll, scrollToBottom]);
 
   return {

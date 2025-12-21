@@ -4,6 +4,14 @@ import { DEFAULT_SYSTEM_PROMPT } from './system-prompt';
 import type { Profile } from '@/lib/types/profile';
 import { ChatGenerationParams, Message } from '@openrouter/sdk/models';
 
+interface StreamChunk {
+  choices: Array<{
+    delta?: {
+      content?: string;
+    };
+  }>;
+}
+
 /**
  * Initialize OpenRouter client
  */
@@ -83,7 +91,7 @@ export async function streamChatCompletionWithProfile(
   };
 
   // Type assertion to work around SDK type issues
-  const stream = await client.chat.send(params);
+  const stream = (await client.chat.send(params)) as AsyncIterable<StreamChunk>;
 
   return new ReadableStream({
     async start(controller) {

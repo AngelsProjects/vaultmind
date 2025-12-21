@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import './globals.css';
 import { ThemeProvider } from '@/lib/context/ThemeContext';
-import Script from 'next/script';
 
 export const metadata: Metadata = {
   title: 'Vaultmind',
