@@ -99,117 +99,125 @@ export function ChatInterface({ activeProfile }: ChatInterfaceProps) {
     };
   }, []);
 
-  const handleSendMessage = async (
-    content: string,
-    attachments?: Attachment[]
-  ) => {
-    if (
-      (!content.trim() && !attachments?.length) ||
-      isLoading ||
-      !activeProfile
-    )
-      return;
+  const handleSendMessage = useCallback(
+    async (content: string, attachments?: Attachment[]) => {
+      if (
+        (!content.trim() && !attachments?.length) ||
+        isLoading ||
+        !activeProfile
+      )
+        return;
 
-    // Cleanup any pending streaming updates
-    cleanup();
+      // Cleanup any pending streaming updates
+      cleanup();
 
-    // Create user message
-    const userMessage: Message = {
-      id: crypto.randomUUID(),
-      role: 'user',
-      content:
-        attachments && attachments.length > 0
-          ? { text: content.trim(), attachments }
-          : content.trim(),
-      timestamp: Date.now(),
-    };
-
-    setMessages((prev) => applyWindow([...prev, userMessage]));
-    setError(null);
-    setIsLoading(true);
-
-    // Prepare messages for API
-    const windowedMessages = applyWindow([...messages, userMessage]);
-    const apiMessages = windowedMessages.map(messageToAPIMessage);
-
-    // Create abort controller
-    abortControllerRef.current = new AbortController();
-
-    try {
-      const response = await fetch('/api/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          messages: apiMessages,
-          profile: activeProfile,
-        }),
-        signal: abortControllerRef.current.signal,
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || 'Request failed');
-      }
-
-      // Create assistant message
-      const assistantMessage: Message = {
+      // Create user message
+      const userMessage: Message = {
         id: crypto.randomUUID(),
-        role: 'assistant',
-        content: '',
+        role: 'user',
+        content:
+          attachments && attachments.length > 0
+            ? { text: content.trim(), attachments }
+            : content.trim(),
         timestamp: Date.now(),
       };
 
-      setMessages((prev) => [...prev, assistantMessage]);
+      setMessages((prev) => applyWindow([...prev, userMessage]));
+      setError(null);
+      setIsLoading(true);
 
-      // Process stream with optimized updates
-      let fullContent = '';
-      let chunkCount = 0;
+      // Prepare messages for API
+      const windowedMessages = applyWindow([...messages, userMessage]);
+      const apiMessages = windowedMessages.map(messageToAPIMessage);
 
-      for await (const chunk of parseSSEStream(response)) {
-        if (chunk.done) break;
+      // Create abort controller
+      abortControllerRef.current = new AbortController();
 
-        fullContent += chunk.content;
-        chunkCount++;
+      try {
+        const response = await fetch('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            messages: apiMessages,
+            profile: activeProfile,
+          }),
+          signal: abortControllerRef.current.signal,
+        });
 
-        // Update every 3 chunks or use debounced update
-        // This significantly reduces re-renders
-        const shouldUpdateImmediately = chunkCount % 3 === 0;
+        if (!response.ok) {
+          const errorData = await response.json();
+          throw new Error(errorData.error || 'Request failed');
+        }
 
-        debouncedUpdate(setMessages, fullContent, shouldUpdateImmediately);
-      }
+        // Create assistant message
+        const assistantMessage: Message = {
+          id: crypto.randomUUID(),
+          role: 'assistant',
+          content: '',
+          timestamp: Date.now(),
+        };
 
-      // Final update with all content (immediate)
-      debouncedUpdate(setMessages, fullContent, true);
-    } catch (err) {
-      cleanup();
+        setMessages((prev) => [...prev, assistantMessage]);
 
-      if (err instanceof Error) {
-        if (err.name === 'AbortError') {
-          setError('Request cancelled');
+        // Process stream with optimized updates
+        let fullContent = '';
+        let chunkCount = 0;
+
+        for await (const chunk of parseSSEStream(response)) {
+          if (chunk.done) break;
+
+          fullContent += chunk.content;
+          chunkCount++;
+
+          // Update every 3 chunks or use debounced update
+          // This significantly reduces re-renders
+          const shouldUpdateImmediately = chunkCount % 3 === 0;
+
+          debouncedUpdate(setMessages, fullContent, shouldUpdateImmediately);
+        }
+
+        // Final update with all content (immediate)
+        debouncedUpdate(setMessages, fullContent, true);
+      } catch (err) {
+        cleanup();
+
+        if (err instanceof Error) {
+          if (err.name === 'AbortError') {
+            setError('Request cancelled');
+          } else {
+            setError(err.message);
+          }
         } else {
-          setError(err.message);
+          setError('An unexpected error occurred');
         }
-      } else {
-        setError('An unexpected error occurred');
-      }
 
-      // Remove empty assistant message
-      setMessages((prev) => {
-        const lastMessage = prev[prev.length - 1];
-        if (
-          lastMessage &&
-          lastMessage.role === 'assistant' &&
-          !lastMessage.content
-        ) {
-          return prev.slice(0, -1);
-        }
-        return prev;
-      });
-    } finally {
-      setIsLoading(false);
-      abortControllerRef.current = null;
-    }
-  };
+        // Remove empty assistant message
+        setMessages((prev) => {
+          const lastMessage = prev[prev.length - 1];
+          if (
+            lastMessage &&
+            lastMessage.role === 'assistant' &&
+            !lastMessage.content
+          ) {
+            return prev.slice(0, -1);
+          }
+          return prev;
+        });
+      } finally {
+        setIsLoading(false);
+        abortControllerRef.current = null;
+      }
+    },
+    [
+      activeProfile,
+      applyWindow,
+      cleanup,
+      debouncedUpdate,
+      isLoading,
+      messageToAPIMessage,
+      messages,
+    ]
+  );
 
   const handleClearConversation = useCallback(() => {
     cleanup();
@@ -223,6 +231,109 @@ export function ChatInterface({ activeProfile }: ChatInterfaceProps) {
     }
     cleanup();
   }, [cleanup]);
+
+  const handleEditMessage = useCallback(
+    async (
+      messageId: string,
+      newContent: string,
+      newAttachments: Attachment[],
+      retry: boolean
+    ) => {
+      setMessages((prev) => {
+        const messageIndex = prev.findIndex((m) => m.id === messageId);
+        if (messageIndex === -1) return prev;
+
+        const message = prev[messageIndex]!;
+        const updatedMessages = [...prev];
+
+        // Update the message
+        updatedMessages[messageIndex] = {
+          ...message,
+          content:
+            newAttachments.length > 0
+              ? { text: newContent, attachments: newAttachments }
+              : newContent,
+        };
+
+        // If it's a user message and retry is requested
+        if (message.role === 'user' && retry) {
+          // Remove all messages after this one
+          const messagesToKeep = updatedMessages.slice(0, messageIndex + 1);
+
+          // Trigger new request
+          setTimeout(() => {
+            handleSendMessage(
+              newContent,
+              newAttachments.length > 0 ? newAttachments : undefined
+            );
+          }, 100);
+
+          return messagesToKeep;
+        }
+
+        return updatedMessages;
+      });
+    },
+    [handleSendMessage]
+  );
+
+  const handleDeleteMessage = useCallback((messageId: string) => {
+    setMessages((prev) => {
+      const messageIndex = prev.findIndex((m) => m.id === messageId);
+      if (messageIndex === -1) return prev;
+
+      const message = prev[messageIndex]!;
+
+      // If deleting a user message, also delete the following assistant response if it exists
+      if (message.role === 'user' && messageIndex < prev.length - 1) {
+        const nextMessage = prev[messageIndex + 1];
+        if (nextMessage && nextMessage.role === 'assistant') {
+          return prev.filter(
+            (_, i) => i !== messageIndex && i !== messageIndex + 1
+          );
+        }
+      }
+
+      // If deleting an assistant message, also delete the preceding user message if it exists
+      if (message.role === 'assistant' && messageIndex > 0) {
+        const prevMessage = prev[messageIndex - 1];
+        if (prevMessage && prevMessage.role === 'user') {
+          return prev.filter(
+            (_, i) => i !== messageIndex - 1 && i !== messageIndex
+          );
+        }
+      }
+
+      return prev.filter((_, i) => i !== messageIndex);
+    });
+  }, []);
+
+  const handleRetryMessage = useCallback(
+    (messageId: string) => {
+      const message = messages.find((m) => m.id === messageId);
+      if (!message || message.role !== 'user') return;
+
+      const messageIndex = messages.findIndex((m) => m.id === messageId);
+
+      // Remove this message and all following messages
+      setMessages((prev) => prev.slice(0, messageIndex));
+
+      // Retry the request
+      const content =
+        typeof message.content === 'string'
+          ? message.content
+          : message.content.text;
+      const attachments =
+        typeof message.content === 'object'
+          ? message.content.attachments
+          : undefined;
+
+      setTimeout(() => {
+        handleSendMessage(content, attachments);
+      }, 100);
+    },
+    [messages, handleSendMessage]
+  );
 
   if (!activeProfile) {
     return (
@@ -247,7 +358,13 @@ export function ChatInterface({ activeProfile }: ChatInterfaceProps) {
 
       {/* Messages Area - Scrollable */}
       <div className='flex-1 overflow-hidden'>
-        <MessageList messages={messages} isLoading={isLoading} />
+        <MessageList
+          messages={messages}
+          isLoading={isLoading}
+          onEditMessage={handleEditMessage}
+          onDeleteMessage={handleDeleteMessage}
+          onRetryMessage={handleRetryMessage}
+        />
       </div>
 
       {/* Error Message - Above Input */}
