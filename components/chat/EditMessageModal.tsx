@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { FiX, FiSave } from 'react-icons/fi';
 import { Attachment } from '@/lib/types/chat';
@@ -27,13 +27,6 @@ export function EditMessageModal({
   const [content, setContent] = useState(initialContent);
   const [attachments, setAttachments] =
     useState<Attachment[]>(initialAttachments);
-
-  useEffect(() => {
-    if (isOpen) {
-      setContent(initialContent);
-      setAttachments(initialAttachments);
-    }
-  }, [isOpen, initialContent, initialAttachments]);
 
   const handleSave = (retry: boolean) => {
     onSave(content, attachments, retry);
@@ -63,6 +56,7 @@ export function EditMessageModal({
 
           {/* Modal */}
           <motion.div
+            key={`${initialContent}-${initialAttachments.length}`}
             initial={{ opacity: 0, scale: 0.95, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 20 }}
