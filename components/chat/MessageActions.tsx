@@ -15,7 +15,7 @@ import { Message } from '@/lib/types/chat';
 interface MessageActionsProps {
   message: Message;
   onCopy: () => void;
-  onEdit: (newContent: string) => void;
+  onEdit: () => void;
   onRetry: () => void;
   onDelete: () => void;
   onViewRaw: () => void;
@@ -24,6 +24,7 @@ interface MessageActionsProps {
 
 export function MessageActions({
   onCopy,
+  onEdit,
   onRetry,
   onDelete,
   onViewRaw,
@@ -62,9 +63,7 @@ export function MessageActions({
 
       {/* Edit button */}
       <button
-        onClick={() => {
-          /* Will be handled by parent */
-        }}
+        onClick={onEdit}
         className='p-1.5 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200 transition-colors group relative'
         title='Edit message'
       >

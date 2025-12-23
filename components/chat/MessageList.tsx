@@ -285,7 +285,7 @@ export function MessageList({
                       <MessageActions
                         message={message}
                         onCopy={() => handleCopyMessage(message)}
-                        onEdit={(newContent) => handleOpenEdit(message)}
+                        onEdit={() => handleOpenEdit(message)}
                         onRetry={() => onRetryMessage(message.id)}
                         onDelete={() => onDeleteMessage(message.id)}
                         onViewRaw={() => handleViewRaw(message)}
