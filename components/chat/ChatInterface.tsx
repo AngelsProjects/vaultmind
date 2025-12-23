@@ -1,17 +1,17 @@
 'use client';
 
-import { useState, useRef, useCallback } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { MessageList } from './MessageList';
-import { MessageInput } from './MessageInput';
+import { AnimatePresence, motion } from 'framer-motion';
 import { ClearButton } from './ClearButton';
+import { MessageInput } from './MessageInput';
+import { MessageList } from './MessageList';
 import { FileUploadWarning } from './FileUploadWarning';
-import { MessageSkeleton } from '@/components/ui/SkeletonLoader';
-import { parseSSEStream } from '@/lib/ai/streaming';
-import { isImageType, attachmentToDataURL } from '@/lib/utils/file-upload';
+import { MessageSkeleton } from '../ui/SkeletonLoader';
+import { useCallback, useRef, useState } from 'react';
 import { APIMessage, Attachment, Message } from '@/lib/types/chat';
-import { Profile } from '@/lib/types/profile';
+import { parseSSEStream } from '@/lib/ai/streaming';
+import { attachmentToDataURL, isImageType } from '@/lib/utils/file-upload';
 import { useStreamingMessage } from '@/lib/hooks/useStreamingMessage';
+import { Profile } from '@/lib/types/profile';
 
 interface ChatInterfaceProps {
   activeProfile: Profile | null;
@@ -23,6 +23,7 @@ export function ChatInterface({ activeProfile }: ChatInterfaceProps) {
   const [error, setError] = useState<string | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const { debouncedUpdate, cleanup } = useStreamingMessage();
+  const pendingRetryRef = useRef(false);
 
   // Apply client-side sliding window based on profile's chatMemory setting
   const applyWindow = useCallback(
@@ -99,38 +100,19 @@ export function ChatInterface({ activeProfile }: ChatInterfaceProps) {
     };
   }, []);
 
-  const handleSendMessage = useCallback(
-    async (content: string, attachments?: Attachment[]) => {
-      if (
-        (!content.trim() && !attachments?.length) ||
-        isLoading ||
-        !activeProfile
-      )
-        return;
+  // Separate API call function
+  const callAPI = useCallback(
+    async (messagesToSend: Message[]) => {
+      if (!activeProfile || isLoading || pendingRetryRef.current) return;
 
-      // Cleanup any pending streaming updates
+      pendingRetryRef.current = true;
       cleanup();
-
-      // Create user message
-      const userMessage: Message = {
-        id: crypto.randomUUID(),
-        role: 'user',
-        content:
-          attachments && attachments.length > 0
-            ? { text: content.trim(), attachments }
-            : content.trim(),
-        timestamp: Date.now(),
-      };
-
-      setMessages((prev) => applyWindow([...prev, userMessage]));
       setError(null);
       setIsLoading(true);
 
-      // Prepare messages for API
-      const windowedMessages = applyWindow([...messages, userMessage]);
+      const windowedMessages = applyWindow(messagesToSend);
       const apiMessages = windowedMessages.map(messageToAPIMessage);
 
-      // Create abort controller
       abortControllerRef.current = new AbortController();
 
       try {
@@ -149,7 +131,6 @@ export function ChatInterface({ activeProfile }: ChatInterfaceProps) {
           throw new Error(errorData.error || 'Request failed');
         }
 
-        // Create assistant message
         const assistantMessage: Message = {
           id: crypto.randomUUID(),
           role: 'assistant',
@@ -159,7 +140,6 @@ export function ChatInterface({ activeProfile }: ChatInterfaceProps) {
 
         setMessages((prev) => [...prev, assistantMessage]);
 
-        // Process stream with optimized updates
         let fullContent = '';
         let chunkCount = 0;
 
@@ -169,14 +149,10 @@ export function ChatInterface({ activeProfile }: ChatInterfaceProps) {
           fullContent += chunk.content;
           chunkCount++;
 
-          // Update every 3 chunks or use debounced update
-          // This significantly reduces re-renders
           const shouldUpdateImmediately = chunkCount % 3 === 0;
-
           debouncedUpdate(setMessages, fullContent, shouldUpdateImmediately);
         }
 
-        // Final update with all content (immediate)
         debouncedUpdate(setMessages, fullContent, true);
       } catch (err) {
         cleanup();
@@ -191,7 +167,6 @@ export function ChatInterface({ activeProfile }: ChatInterfaceProps) {
           setError('An unexpected error occurred');
         }
 
-        // Remove empty assistant message
         setMessages((prev) => {
           const lastMessage = prev[prev.length - 1];
           if (
@@ -206,17 +181,247 @@ export function ChatInterface({ activeProfile }: ChatInterfaceProps) {
       } finally {
         setIsLoading(false);
         abortControllerRef.current = null;
+        pendingRetryRef.current = false;
       }
     },
     [
       activeProfile,
-      applyWindow,
-      cleanup,
-      debouncedUpdate,
       isLoading,
+      cleanup,
+      applyWindow,
       messageToAPIMessage,
-      messages,
+      debouncedUpdate,
     ]
+  );
+
+  const handleSendMessage = async (
+    content: string,
+    attachments?: Attachment[]
+  ) => {
+    if (
+      (!content.trim() && !attachments?.length) ||
+      isLoading ||
+      !activeProfile
+    )
+      return;
+
+    // Cleanup any pending streaming updates
+    cleanup();
+
+    // Create user message
+    const userMessage: Message = {
+      id: crypto.randomUUID(),
+      role: 'user',
+      content:
+        attachments && attachments.length > 0
+          ? { text: content.trim(), attachments }
+          : content.trim(),
+      timestamp: Date.now(),
+    };
+
+    setMessages((prev) => applyWindow([...prev, userMessage]));
+    setError(null);
+    setIsLoading(true);
+
+    // Prepare messages for API
+    const windowedMessages = applyWindow([...messages, userMessage]);
+    const apiMessages = windowedMessages.map(messageToAPIMessage);
+
+    // Create abort controller
+    abortControllerRef.current = new AbortController();
+
+    try {
+      const response = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          messages: apiMessages,
+          profile: activeProfile,
+        }),
+        signal: abortControllerRef.current.signal,
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || 'Request failed');
+      }
+
+      // Create assistant message
+      const assistantMessage: Message = {
+        id: crypto.randomUUID(),
+        role: 'assistant',
+        content: '',
+        timestamp: Date.now(),
+      };
+
+      setMessages((prev) => [...prev, assistantMessage]);
+
+      // Process stream with optimized updates
+      let fullContent = '';
+      let chunkCount = 0;
+
+      for await (const chunk of parseSSEStream(response)) {
+        if (chunk.done) break;
+
+        fullContent += chunk.content;
+        chunkCount++;
+
+        // Update every 3 chunks or use debounced update
+        // This significantly reduces re-renders
+        const shouldUpdateImmediately = chunkCount % 3 === 0;
+
+        debouncedUpdate(setMessages, fullContent, shouldUpdateImmediately);
+      }
+
+      // Final update with all content (immediate)
+      debouncedUpdate(setMessages, fullContent, true);
+    } catch (err) {
+      cleanup();
+
+      if (err instanceof Error) {
+        if (err.name === 'AbortError') {
+          setError('Request cancelled');
+        } else {
+          setError(err.message);
+        }
+      } else {
+        setError('An unexpected error occurred');
+      }
+
+      // Remove empty assistant message
+      setMessages((prev) => {
+        const lastMessage = prev[prev.length - 1];
+        if (
+          lastMessage &&
+          lastMessage.role === 'assistant' &&
+          !lastMessage.content
+        ) {
+          return prev.slice(0, -1);
+        }
+        return prev;
+      });
+    } finally {
+      setIsLoading(false);
+      abortControllerRef.current = null;
+    }
+  };
+
+  const handleEditMessage = useCallback(
+    async (
+      messageId: string,
+      newContent: string,
+      newAttachments: Attachment[],
+      retry: boolean
+    ) => {
+      if (!activeProfile || isLoading) return;
+
+      // First, update the messages state
+      let updatedMessagesForAPI: Message[] = [];
+
+      setMessages((prevMessages) => {
+        const messageIndex = prevMessages.findIndex((m) => m.id === messageId);
+        if (messageIndex === -1) return prevMessages;
+
+        const message = prevMessages[messageIndex]!;
+
+        // Update the message content
+        const updatedMessage: Message = {
+          ...message,
+          content:
+            newAttachments.length > 0
+              ? { text: newContent, attachments: newAttachments }
+              : newContent,
+        };
+
+        if (retry && message.role === 'user') {
+          // For retry: Remove all messages after this one
+          const messagesToKeep = prevMessages.slice(0, messageIndex);
+          const result = [...messagesToKeep, updatedMessage];
+
+          // Store for API call
+          updatedMessagesForAPI = result;
+
+          return result;
+        } else {
+          // For save only: Just update the message in place
+          const updated = [...prevMessages];
+          updated[messageIndex] = updatedMessage;
+          return updated;
+        }
+      });
+
+      // Now make the API call if retry was requested
+      if (retry && updatedMessagesForAPI.length > 0) {
+        // Use setTimeout to ensure state has updated
+        setTimeout(() => {
+          callAPI(updatedMessagesForAPI);
+        }, 0);
+      }
+    },
+    [activeProfile, isLoading, callAPI]
+  );
+
+  const handleDeleteMessage = useCallback((messageId: string) => {
+    setMessages((prevMessages) => {
+      const messageIndex = prevMessages.findIndex((m) => m.id === messageId);
+      if (messageIndex === -1) return prevMessages;
+
+      const message = prevMessages[messageIndex]!;
+
+      // If deleting a user message, also delete the following assistant response if it exists
+      if (message.role === 'user' && messageIndex < prevMessages.length - 1) {
+        const nextMessage = prevMessages[messageIndex + 1];
+        if (nextMessage && nextMessage.role === 'assistant') {
+          return prevMessages.filter(
+            (_, i) => i !== messageIndex && i !== messageIndex + 1
+          );
+        }
+      }
+
+      // If deleting an assistant message, also delete the preceding user message if it exists
+      if (message.role === 'assistant' && messageIndex > 0) {
+        const prevMessage = prevMessages[messageIndex - 1];
+        if (prevMessage && prevMessage.role === 'user') {
+          return prevMessages.filter(
+            (_, i) => i !== messageIndex - 1 && i !== messageIndex
+          );
+        }
+      }
+
+      return prevMessages.filter((_, i) => i !== messageIndex);
+    });
+  }, []);
+
+  const handleRetryMessage = useCallback(
+    async (messageId: string) => {
+      if (!activeProfile || isLoading) return;
+
+      let updatedMessagesForAPI: Message[] = [];
+
+      setMessages((prevMessages) => {
+        const message = prevMessages.find((m) => m.id === messageId);
+        if (!message || message.role !== 'user') return prevMessages;
+
+        const messageIndex = prevMessages.findIndex((m) => m.id === messageId);
+
+        // Remove all messages from this one onwards and keep the user message
+        const messagesToKeep = prevMessages.slice(0, messageIndex);
+        const result = [...messagesToKeep, message];
+
+        // Store for API call
+        updatedMessagesForAPI = result;
+
+        return result;
+      });
+
+      // Make API call
+      if (updatedMessagesForAPI.length > 0) {
+        setTimeout(() => {
+          callAPI(updatedMessagesForAPI);
+        }, 0);
+      }
+    },
+    [activeProfile, isLoading, callAPI]
   );
 
   const handleClearConversation = useCallback(() => {
@@ -231,109 +436,6 @@ export function ChatInterface({ activeProfile }: ChatInterfaceProps) {
     }
     cleanup();
   }, [cleanup]);
-
-  const handleEditMessage = useCallback(
-    async (
-      messageId: string,
-      newContent: string,
-      newAttachments: Attachment[],
-      retry: boolean
-    ) => {
-      setMessages((prev) => {
-        const messageIndex = prev.findIndex((m) => m.id === messageId);
-        if (messageIndex === -1) return prev;
-
-        const message = prev[messageIndex]!;
-        const updatedMessages = [...prev];
-
-        // Update the message
-        updatedMessages[messageIndex] = {
-          ...message,
-          content:
-            newAttachments.length > 0
-              ? { text: newContent, attachments: newAttachments }
-              : newContent,
-        };
-
-        // If it's a user message and retry is requested
-        if (message.role === 'user' && retry) {
-          // Remove all messages after this one
-          const messagesToKeep = updatedMessages.slice(0, messageIndex + 1);
-
-          // Trigger new request
-          setTimeout(() => {
-            handleSendMessage(
-              newContent,
-              newAttachments.length > 0 ? newAttachments : undefined
-            );
-          }, 100);
-
-          return messagesToKeep;
-        }
-
-        return updatedMessages;
-      });
-    },
-    [handleSendMessage]
-  );
-
-  const handleDeleteMessage = useCallback((messageId: string) => {
-    setMessages((prev) => {
-      const messageIndex = prev.findIndex((m) => m.id === messageId);
-      if (messageIndex === -1) return prev;
-
-      const message = prev[messageIndex]!;
-
-      // If deleting a user message, also delete the following assistant response if it exists
-      if (message.role === 'user' && messageIndex < prev.length - 1) {
-        const nextMessage = prev[messageIndex + 1];
-        if (nextMessage && nextMessage.role === 'assistant') {
-          return prev.filter(
-            (_, i) => i !== messageIndex && i !== messageIndex + 1
-          );
-        }
-      }
-
-      // If deleting an assistant message, also delete the preceding user message if it exists
-      if (message.role === 'assistant' && messageIndex > 0) {
-        const prevMessage = prev[messageIndex - 1];
-        if (prevMessage && prevMessage.role === 'user') {
-          return prev.filter(
-            (_, i) => i !== messageIndex - 1 && i !== messageIndex
-          );
-        }
-      }
-
-      return prev.filter((_, i) => i !== messageIndex);
-    });
-  }, []);
-
-  const handleRetryMessage = useCallback(
-    (messageId: string) => {
-      const message = messages.find((m) => m.id === messageId);
-      if (!message || message.role !== 'user') return;
-
-      const messageIndex = messages.findIndex((m) => m.id === messageId);
-
-      // Remove this message and all following messages
-      setMessages((prev) => prev.slice(0, messageIndex));
-
-      // Retry the request
-      const content =
-        typeof message.content === 'string'
-          ? message.content
-          : message.content.text;
-      const attachments =
-        typeof message.content === 'object'
-          ? message.content.attachments
-          : undefined;
-
-      setTimeout(() => {
-        handleSendMessage(content, attachments);
-      }, 100);
-    },
-    [messages, handleSendMessage]
-  );
 
   if (!activeProfile) {
     return (
