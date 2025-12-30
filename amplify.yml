@@ -1,0 +1,33 @@
+version: 1
+frontend:
+  phases:
+    preBuild:
+      commands:
+        # Fail fast on errors
+        - set -euo pipefail
+
+        # Enforce Node.js 20
+        - nvm install 20
+        - nvm use 20
+        - node --version
+
+        # Enable Corepack securely
+        - corepack enable
+        - corepack prepare pnpm@latest --activate
+        - pnpm --version
+
+        # Install dependencies strictly
+        - pnpm install --frozen-lockfile --ignore-scripts
+    build:
+      commands:
+        # Re-enable scripts only for build (safer pattern)
+        - pnpm rebuild
+        - pnpm build
+  artifacts:
+    baseDirectory: .next
+    files:
+      - '**/*'
+  cache:
+    paths:
+      - .pnpm-store/**/*
+      - .next/cache/**/*
