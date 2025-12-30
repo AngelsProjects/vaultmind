@@ -15,7 +15,7 @@ import { maskApiKey, validateApiKey } from '@/lib/utils/encryption';
 interface ProfileFormProps {
   profile: Profile;
   onChange: (updates: Partial<Profile>) => void;
-  onSave: () => void;
+  onSave: (extraProfileData?: Partial<Profile>) => void;
   onCancel: () => void;
 }
 
@@ -50,9 +50,7 @@ export function ProfileForm({
       return;
     }
 
-    // Update profile with API key
-    onChange({ apiKey: apiKeyInput || undefined });
-    onSave();
+    onSave({ apiKey: apiKeyInput || undefined });
   };
 
   return (

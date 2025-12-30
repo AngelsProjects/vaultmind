@@ -49,17 +49,19 @@ export function ProfileManager({
     setIsCreating(true);
   };
 
-  const handleSaveProfile = () => {
+  const handleSaveProfile = (extraProfileData?: Partial<Profile>) => {
     if (!editingProfile) return;
+
+    const newEditingProfile = { ...editingProfile, ...extraProfileData };
 
     let updatedProfiles: Profile[];
     if (isCreating) {
-      updatedProfiles = [...profiles, editingProfile];
+      updatedProfiles = [...profiles, newEditingProfile];
     } else {
       updatedProfiles = updateProfile(
         profiles,
-        editingProfile.id,
-        editingProfile
+        newEditingProfile.id,
+        newEditingProfile
       );
     }
 
