@@ -15,9 +15,13 @@ import { Profile } from '@/lib/types/profile';
 
 interface ChatInterfaceProps {
   activeProfile: Profile | null;
+  onOpenProfileManager: () => void;
 }
 
-export function ChatInterface({ activeProfile }: ChatInterfaceProps) {
+export function ChatInterface({
+  activeProfile,
+  onOpenProfileManager,
+}: ChatInterfaceProps) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -457,6 +461,32 @@ export function ChatInterface({ activeProfile }: ChatInterfaceProps) {
           <FileUploadWarning />
         </motion.div>
       </AnimatePresence>
+
+      {/* API Key Status Banner */}
+      {activeProfile && !activeProfile.apiKey && (
+        <motion.div
+          initial={{ opacity: 0, y: -10 }}
+          animate={{ opacity: 1, y: 0 }}
+          className='mx-4 mt-2 p-3 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg'
+        >
+          <div className='flex items-start gap-2 text-sm'>
+            <span className='text-blue-600 dark:text-blue-400'>ℹ️</span>
+            <div className='flex-1'>
+              <p className='text-blue-700 dark:text-blue-300'>
+                You&apos;re using the default API key. For better rate limits
+                and privacy,{' '}
+                <button
+                  onClick={onOpenProfileManager}
+                  className='underline hover:no-underline font-medium'
+                >
+                  add your own OpenRouter API key
+                </button>
+                .
+              </p>
+            </div>
+          </div>
+        </motion.div>
+      )}
 
       {/* Messages Area - Scrollable */}
       <div className='flex-1 overflow-hidden'>

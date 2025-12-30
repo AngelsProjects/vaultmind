@@ -9,7 +9,8 @@ import {
   ReasoningEffort,
 } from '@/lib/types/profile';
 import { ModelSelector } from './ModelSelector';
-import { FiInfo } from 'react-icons/fi';
+import { FiExternalLink, FiEye, FiEyeOff, FiInfo } from 'react-icons/fi';
+import { maskApiKey, validateApiKey } from '@/lib/utils/encryption';
 
 interface ProfileFormProps {
   profile: Profile;
@@ -25,6 +26,8 @@ export function ProfileForm({
   onCancel,
 }: ProfileFormProps) {
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [showApiKey, setShowApiKey] = useState(false);
+  const [apiKeyInput, setApiKeyInput] = useState(profile.apiKey || '');
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -37,11 +40,18 @@ export function ProfileForm({
       newErrors.model = 'Model is required';
     }
 
+    // Validate API key if provided
+    if (apiKeyInput && !validateApiKey(apiKeyInput)) {
+      newErrors.apiKey = 'Invalid API key format. Should be sk-or-v1-...';
+    }
+
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);
       return;
     }
 
+    // Update profile with API key
+    onChange({ apiKey: apiKeyInput || undefined });
     onSave();
   };
 
@@ -85,6 +95,73 @@ export function ProfileForm({
               onChange({ pinnedModels: pinned });
             }}
           />
+
+          {/* API Key Configuration */}
+          <div>
+            <div className='flex items-center justify-between mb-2'>
+              <label className='block text-sm font-medium text-gray-700 dark:text-gray-300'>
+                OpenRouter API Key (Optional)
+              </label>
+              <a
+                href='https://openrouter.ai/keys'
+                target='_blank'
+                rel='noopener noreferrer'
+                className='text-xs text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1'
+              >
+                Get API Key <FiExternalLink size={10} />
+              </a>
+            </div>
+
+            <div className='relative'>
+              <input
+                type={showApiKey ? 'text' : 'password'}
+                value={apiKeyInput}
+                onChange={(e) => {
+                  setApiKeyInput(e.target.value);
+                  // Clear error when user types
+                  if (errors.apiKey) {
+                    setErrors((prev) => {
+                      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+                      const { apiKey, ...rest } = prev;
+                      return rest;
+                    });
+                  }
+                }}
+                className='w-full px-4 py-2 pr-10 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 font-mono text-sm'
+                placeholder='sk-or-v1-...'
+              />
+              <button
+                type='button'
+                onClick={() => setShowApiKey(!showApiKey)}
+                className='absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300'
+              >
+                {showApiKey ? <FiEyeOff size={18} /> : <FiEye size={18} />}
+              </button>
+            </div>
+
+            {errors.apiKey && (
+              <p className='mt-1 text-sm text-red-600 dark:text-red-400'>
+                {errors.apiKey}
+              </p>
+            )}
+
+            <p className='mt-2 text-xs text-gray-500 dark:text-gray-400'>
+              {apiKeyInput ? (
+                <>
+                  <span className='text-green-600 dark:text-green-400'>✓</span>{' '}
+                  Using your API key: {maskApiKey(apiKeyInput)}
+                </>
+              ) : (
+                <>
+                  <span className='text-yellow-600 dark:text-yellow-400'>
+                    ⚠
+                  </span>{' '}
+                  Using default system API key. Add your own for better rate
+                  limits.
+                </>
+              )}
+            </p>
+          </div>
 
           {/* Provider */}
           <div>

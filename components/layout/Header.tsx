@@ -66,6 +66,11 @@ export function Header({ onOpenProfileManager, activeProfile }: HeaderProps) {
                 <span className='text-sm font-medium text-gray-700 dark:text-gray-300'>
                   {activeProfile.name}
                 </span>
+                {activeProfile.apiKey && (
+                  <span className='ml-2 text-xs px-1.5 py-0.5 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300 rounded'>
+                    Personal API
+                  </span>
+                )}
               </div>
             )}
 

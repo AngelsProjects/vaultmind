@@ -56,7 +56,10 @@ export default function Home() {
 
       {/* Scrollable Chat Area */}
       <div className='flex-1 flex flex-col overflow-hidden'>
-        <ChatInterface activeProfile={activeProfile} />
+        <ChatInterface
+          activeProfile={activeProfile}
+          onOpenProfileManager={() => setIsProfileManagerOpen(true)}
+        />
       </div>
 
       {/* Sticky Footer */}

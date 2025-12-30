@@ -54,17 +54,30 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Use profile's chatMemory if available, otherwise default to 12
+    // Validate API key if provided by user
+    if (profile?.apiKey) {
+      // Basic validation - check if key looks valid
+      if (!profile.apiKey.startsWith('sk-or-')) {
+        return NextResponse.json(
+          createUserError(
+            'Invalid API key format. OpenRouter keys should start with "sk-or-"',
+            'INVALID_API_KEY',
+            'Please check your API key'
+          ),
+          { status: 400 }
+        );
+      }
+    }
+
     const maxMessages = profile?.chatMemory || 12;
     const windowedMessages = applyContextWindow(
       validated.messages,
       maxMessages
     );
 
-    // Type assertion to ensure compatibility with OpenRouter SDK
     const typedMessages = windowedMessages as Message[];
 
-    // Stream response from OpenRouter
+    // Stream response - API key will be used from profile if available
     const stream = await streamChatCompletionWithProfile(
       typedMessages,
       profile
@@ -92,6 +105,18 @@ export async function POST(request: NextRequest) {
 
     // Handle all other errors
     console.error('Chat API error:', error);
+
+    // Handle API key errors specifically
+    if (error instanceof Error && error.message.includes('401')) {
+      return NextResponse.json(
+        createUserError(
+          'Invalid or expired API key',
+          'AUTHENTICATION_ERROR',
+          'Please check your OpenRouter API key in profile settings'
+        ),
+        { status: 401 }
+      );
+    }
 
     return NextResponse.json(
       createUserError(

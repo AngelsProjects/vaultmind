@@ -13,16 +13,22 @@ interface StreamChunk {
 }
 
 /**
- * Initialize OpenRouter client
+ * Initialize OpenRouter client with user's API key or fallback to env
  */
-function createOpenRouterClient() {
+function createOpenRouterClient(apiKey?: string) {
   const env = getEnv();
 
-  // The SDK may not support all these options, so we just use the basics
-  return new OpenRouter({
-    apiKey: env.OPENROUTER_API_KEY,
+  // Use user's API key if provided, otherwise use environment variable
+  const effectiveApiKey = apiKey || env.OPENROUTER_API_KEY;
 
-    // Site headers
+  if (!effectiveApiKey) {
+    throw new Error(
+      'No API key available. Please add your OpenRouter API key in profile settings.'
+    );
+  }
+
+  return new OpenRouter({
+    apiKey: effectiveApiKey,
     httpReferer: env.OPENROUTER_APP_URL,
     xTitle: env.OPENROUTER_APP_NAME,
   });
@@ -32,7 +38,8 @@ export async function streamChatCompletionWithProfile(
   messages: Message[],
   profile?: Profile
 ): Promise<ReadableStream> {
-  const client = createOpenRouterClient();
+  // Use profile's API key if available
+  const client = createOpenRouterClient(profile?.apiKey);
   const env = getEnv();
 
   // Use profile settings if available, otherwise fall back to env

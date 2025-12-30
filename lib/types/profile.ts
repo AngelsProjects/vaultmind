@@ -48,6 +48,7 @@ export const ProfileSchema = z.object({
   pinnedModels: z.array(z.string()),
   createdAt: z.number(),
   updatedAt: z.number(),
+  apiKey: z.string().optional(),
 });
 
 export type Profile = z.infer<typeof ProfileSchema>;
@@ -77,6 +78,7 @@ export const DEFAULT_PROFILE: Omit<Profile, 'id' | 'createdAt' | 'updatedAt'> =
     chatMemory: 12,
     webSearch: false,
     pinnedModels: [],
+    apiKey: undefined,
   };
 
 // Preset profiles
