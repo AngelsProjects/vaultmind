@@ -1,3 +1,5 @@
+export const runtime = 'edge';
+
 import { NextRequest, NextResponse } from 'next/server';
 import { validateChatRequest } from '@/lib/security/validator';
 import { detectSecretsInMessages } from '@/lib/security/secret-detector';
