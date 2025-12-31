@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import type { APIGatewayProxyEventV2 } from 'aws-lambda';
 import { OpenRouter } from '@openrouter/sdk';
 
