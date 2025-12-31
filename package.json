@@ -15,6 +15,7 @@
     "type-check": "tsc --noEmit"
   },
   "dependencies": {
+    "@aws-sdk/client-ssm": "^3.958.0",
     "@openrouter/sdk": "^0.3.7",
     "framer-motion": "^12.23.26",
     "katex": "^0.16.27",
@@ -46,6 +47,7 @@
     "@vitest/coverage-v8": "4.0.16",
     "@vitest/ui": "^4.0.16",
     "autoprefixer": "^10.4.23",
+    "esbuild": "^0.27.2",
     "eslint": "^9.39.2",
     "eslint-config-next": "16.1.0",
     "happy-dom": "^20.0.11",

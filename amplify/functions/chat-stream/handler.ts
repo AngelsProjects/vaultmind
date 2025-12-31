@@ -1,7 +1,13 @@
-import type { APIGatewayProxyEventV2, Context } from 'aws-lambda';
+import type { APIGatewayProxyEventV2 } from 'aws-lambda';
+import { OpenRouter } from '@openrouter/sdk';
 
-// Note: You'll need to copy these utility functions into the Lambda
-// or bundle them properly. For now, let's inline the critical logic.
+// Global declaration for Lambda streaming
+declare const awslambda: {
+  streamifyResponse: (handler: any) => any;
+  HttpResponseStream: {
+    from: (stream: any, metadata: any) => any;
+  };
+};
 
 interface Message {
   role: 'user' | 'assistant' | 'system';
@@ -16,7 +22,6 @@ interface Profile {
   temperature?: number;
   topP?: number;
   chatMemory?: number;
-  systemPrompt?: string;
   customSystemPrompt?: string;
   maxTokens?: number;
   topK?: number;
@@ -34,13 +39,8 @@ interface RequestBody {
   profile?: Profile;
 }
 
-// Response streaming handler
 export const handler = awslambda.streamifyResponse(
-  async (
-    event: APIGatewayProxyEventV2,
-    responseStream: NodeJS.WritableStream,
-    context: Context
-  ) => {
+  async (event: APIGatewayProxyEventV2, responseStream: any) => {
     const metadata = {
       statusCode: 200,
       headers: {
@@ -58,7 +58,6 @@ export const handler = awslambda.streamifyResponse(
     );
 
     try {
-      // Parse request body
       const body: RequestBody = JSON.parse(event.body || '{}');
       const { messages, profile } = body;
 
@@ -72,7 +71,7 @@ export const handler = awslambda.streamifyResponse(
         return;
       }
 
-      // Basic secret detection (simplified for Lambda)
+      // Basic secret detection
       const hasSecrets = messages.some((msg) => {
         const content = typeof msg.content === 'string' ? msg.content : '';
         return /sk-[a-zA-Z0-9]{20,}|sk-or-v1-[a-zA-Z0-9-]{20,}|sk-ant-[a-zA-Z0-9-]{20,}/i.test(
@@ -91,10 +90,6 @@ export const handler = awslambda.streamifyResponse(
         return;
       }
 
-      // Import OpenRouter SDK
-      const { OpenRouter } = await import('@openrouter/sdk');
-
-      // Get API key
       const apiKey = profile?.apiKey || process.env.OPENROUTER_API_KEY;
 
       if (!apiKey) {
@@ -108,18 +103,15 @@ export const handler = awslambda.streamifyResponse(
         return;
       }
 
-      // Initialize OpenRouter client
       const client = new OpenRouter({
         apiKey,
         httpReferer: process.env.OPENROUTER_APP_URL || 'https://vaultmind.app',
         xTitle: process.env.OPENROUTER_APP_NAME || 'Vaultmind',
       });
 
-      // Apply context window (keep last N messages)
       const maxMessages = profile?.chatMemory || 12;
       const windowedMessages = messages.slice(-maxMessages);
 
-      // Add system prompt
       const systemPrompt =
         profile?.customSystemPrompt || 'You are a helpful AI assistant.';
 
@@ -128,19 +120,24 @@ export const handler = awslambda.streamifyResponse(
         ...windowedMessages,
       ];
 
-      // Stream from OpenRouter
-      const params = {
+      const params: any = {
         model: profile?.model || 'anthropic/claude-sonnet-4.5',
         messages: messagesWithSystem,
         stream: true,
         temperature: profile?.temperature ?? 1,
         top_p: profile?.topP ?? 1,
         ...(profile?.maxTokens && { max_tokens: profile.maxTokens }),
+        ...(profile?.topK && { top_k: profile.topK }),
+        ...(profile?.frequencyPenalty !== undefined && {
+          frequency_penalty: profile.frequencyPenalty,
+        }),
+        ...(profile?.presencePenalty !== undefined && {
+          presence_penalty: profile.presencePenalty,
+        }),
       };
 
-      const stream = await client.chat.send(params as any);
+      const stream = await client.chat.send(params);
 
-      // Stream chunks to client
       for await (const chunk of stream as any) {
         const content = chunk.choices?.[0]?.delta?.content;
 
@@ -150,7 +147,6 @@ export const handler = awslambda.streamifyResponse(
         }
       }
 
-      // Send completion signal
       const doneData = JSON.stringify({ content: '', done: true });
       responseStream.write(`data: ${doneData}\n\n`);
 
