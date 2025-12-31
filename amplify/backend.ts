@@ -1,17 +1,31 @@
 import { defineBackend } from '@aws-amplify/backend';
+import { auth } from './auth/resource';
+import { data } from './data/resource';
 import { chatStream } from './functions/chat-stream/resource';
 
 const backend = defineBackend({
+  auth,
+  data,
   chatStream,
 });
 
-// Enable Function URL with streaming
-backend.chatStream.resources.lambda.addFunctionUrl({
-  authType: lambda.FunctionUrlAuthType.NONE, // or AWS_IAM
-  invokeMode: lambda.InvokeMode.RESPONSE_STREAM,
+// Add Function URL with streaming support
+const chatStreamFunction = backend.chatStream.resources.lambda;
+
+const functionUrl = chatStreamFunction.addFunctionUrl({
+  authType: 'NONE', // Change to AWS_IAM if you want authentication
+  invokeMode: 'RESPONSE_STREAM',
   cors: {
-    allowedOrigins: ['*'],
-    allowedMethods: [lambda.HttpMethod.POST],
-    allowedHeaders: ['content-type'],
+    allowedOrigins: ['*'], // Change to your domain in production
+    allowedMethods: ['POST', 'OPTIONS'],
+    allowedHeaders: ['content-type', 'authorization'],
+    maxAge: 300,
+  },
+});
+
+// Export the Function URL
+backend.addOutput({
+  custom: {
+    chatStreamUrl: functionUrl.url,
   },
 });
