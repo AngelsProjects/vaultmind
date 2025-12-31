@@ -40,16 +40,38 @@ interface RequestBody {
   profile?: Profile;
 }
 
+// Helper to create CORS headers
+const getCorsHeaders = () => ({
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+  'Access-Control-Max-Age': '300',
+});
+
+// Handle OPTIONS preflight requests
 export const handler = awslambda.streamifyResponse(
   async (event: APIGatewayProxyEventV2, responseStream: any) => {
+    // Handle OPTIONS request for CORS preflight
+    if (event.requestContext?.http?.method === 'OPTIONS') {
+      const metadata = {
+        statusCode: 200,
+        headers: getCorsHeaders(),
+      };
+      responseStream = awslambda.HttpResponseStream.from(
+        responseStream,
+        metadata
+      );
+      responseStream.end();
+      return;
+    }
+
     const metadata = {
       statusCode: 200,
       headers: {
         'Content-Type': 'text/event-stream',
         'Cache-Control': 'no-cache',
         Connection: 'keep-alive',
-        'Access-Control-Allow-Origin': '*',
-        'Access-Control-Allow-Headers': 'Content-Type',
+        ...getCorsHeaders(),
       },
     };
 
@@ -59,6 +81,8 @@ export const handler = awslambda.streamifyResponse(
     );
 
     try {
+      console.log('Received event:', JSON.stringify(event));
+
       const body: RequestBody = JSON.parse(event.body || '{}');
       const { messages, profile } = body;
 
@@ -94,6 +118,7 @@ export const handler = awslambda.streamifyResponse(
       const apiKey = profile?.apiKey || process.env.OPENROUTER_API_KEY;
 
       if (!apiKey) {
+        console.error('No API key provided');
         responseStream.write(
           JSON.stringify({
             error: 'NO_API_KEY',
@@ -104,6 +129,7 @@ export const handler = awslambda.streamifyResponse(
         return;
       }
 
+      console.log('Creating OpenRouter client...');
       const client = new OpenRouter({
         apiKey,
         httpReferer: process.env.OPENROUTER_APP_URL || 'https://vaultmind.arciniega.io',
@@ -128,17 +154,12 @@ export const handler = awslambda.streamifyResponse(
         temperature: profile?.temperature ?? 1,
         top_p: profile?.topP ?? 1,
         ...(profile?.maxTokens && { max_tokens: profile.maxTokens }),
-        ...(profile?.topK && { top_k: profile.topK }),
-        ...(profile?.frequencyPenalty !== undefined && {
-          frequency_penalty: profile.frequencyPenalty,
-        }),
-        ...(profile?.presencePenalty !== undefined && {
-          presence_penalty: profile.presencePenalty,
-        }),
       };
 
+      console.log('Sending request to OpenRouter...');
       const stream = await client.chat.send(params);
 
+      console.log('Streaming response...');
       for await (const chunk of stream as any) {
         const content = chunk.choices?.[0]?.delta?.content;
 
@@ -152,17 +173,24 @@ export const handler = awslambda.streamifyResponse(
       responseStream.write(`data: ${doneData}\n\n`);
 
       responseStream.end();
+      console.log('Stream completed successfully');
     } catch (error) {
       console.error('Chat stream error:', error);
 
       const errorMessage =
         error instanceof Error ? error.message : 'Unknown error';
-      responseStream.write(
-        JSON.stringify({
-          error: 'STREAM_ERROR',
-          message: errorMessage,
-        })
-      );
+
+      try {
+        responseStream.write(
+          JSON.stringify({
+            error: 'STREAM_ERROR',
+            message: errorMessage,
+          })
+        );
+      } catch (writeError) {
+        console.error('Error writing error response:', writeError);
+      }
+
       responseStream.end();
     }
   }
