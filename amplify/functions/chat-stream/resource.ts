@@ -5,6 +5,7 @@ export const chatStream = defineFunction({
   entry: './handler.ts',
   timeoutSeconds: 300, // 5 minutes
   memoryMB: 1024,
+  runtime: 20,
   environment: {
     OPENROUTER_API_KEY: process.env.OPENROUTER_API_KEY || '',
     OPENROUTER_APP_URL:

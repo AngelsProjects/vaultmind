@@ -1,7 +1,15 @@
 import { defineBackend } from '@aws-amplify/backend';
 import { chatStream } from './functions/chat-stream/resource';
 
-// Only define the chatStream function
+export const backend = defineBackend({
+  chatStream,
+});
+
+/* import { defineBackend } from '@aws-amplify/backend';
+import { Duration } from 'aws-cdk-lib';
+import * as lambda from 'aws-cdk-lib/aws-lambda';
+import { chatStream } from './functions/chat-stream/resource';
+
 const backend = defineBackend({
   chatStream,
 });
@@ -10,13 +18,13 @@ const backend = defineBackend({
 const chatStreamFunction = backend.chatStream.resources.lambda;
 
 const functionUrl = chatStreamFunction.addFunctionUrl({
-  authType: 'NONE', // Change to AWS_IAM if you want authentication
-  invokeMode: 'RESPONSE_STREAM',
+  authType: lambda.FunctionUrlAuthType.NONE,
+  invokeMode: lambda.InvokeMode.RESPONSE_STREAM,
   cors: {
-    allowedOrigins: ['*'], // Change to your domain in production
-    allowedMethods: ['POST', 'OPTIONS'],
+    allowedOrigins: ['*'],
+    allowedMethods: [lambda.HttpMethod.POST, lambda.HttpMethod.OPTIONS],
     allowedHeaders: ['content-type', 'authorization'],
-    maxAge: 300,
+    maxAge: Duration.minutes(5),
   },
 });
 
@@ -26,3 +34,4 @@ backend.addOutput({
     chatStreamUrl: functionUrl.url,
   },
 });
+ */

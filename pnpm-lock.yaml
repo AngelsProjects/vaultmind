@@ -99,6 +99,12 @@ importers:
       autoprefixer:
         specifier: ^10.4.23
         version: 10.4.23(postcss@8.5.6)
+      aws-cdk-lib:
+        specifier: ^2.233.0
+        version: 2.233.0(constructs@10.4.4)
+      constructs:
+        specifier: ^10.4.4
+        version: 10.4.4
       esbuild:
         specifier: ^0.27.2
         version: 0.27.2

@@ -120,15 +120,18 @@ export function ChatInterface({
       abortControllerRef.current = new AbortController();
 
       try {
-        const response = await fetch('/api/chat', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            messages: apiMessages,
-            profile: activeProfile,
-          }),
-          signal: abortControllerRef.current.signal,
-        });
+        const response = await fetch(
+          process.env.NEXT_PUBLIC_CHAT_STREAM_URL || '/api/chat',
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              messages: apiMessages,
+              profile: activeProfile,
+            }),
+            signal: abortControllerRef.current.signal,
+          }
+        );
 
         if (!response.ok) {
           const errorData = await response.json();
@@ -235,15 +238,18 @@ export function ChatInterface({
     abortControllerRef.current = new AbortController();
 
     try {
-      const response = await fetch('/api/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          messages: apiMessages,
-          profile: activeProfile,
-        }),
-        signal: abortControllerRef.current.signal,
-      });
+      const response = await fetch(
+        process.env.NEXT_PUBLIC_CHAT_STREAM_URL || '/api/chat',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            messages: apiMessages,
+            profile: activeProfile,
+          }),
+          signal: abortControllerRef.current.signal,
+        }
+      );
 
       if (!response.ok) {
         const errorData = await response.json();
