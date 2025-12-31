@@ -106,7 +106,7 @@ export const handler = awslambda.streamifyResponse(
 
       const client = new OpenRouter({
         apiKey,
-        httpReferer: process.env.OPENROUTER_APP_URL || 'https://vaultmind.app',
+        httpReferer: process.env.OPENROUTER_APP_URL || 'https://vaultmind.arciniega.io',
         xTitle: process.env.OPENROUTER_APP_NAME || 'Vaultmind',
       });
 
