@@ -3,7 +3,7 @@ import { defineFunction } from '@aws-amplify/backend';
 export const chatStream = defineFunction({
   name: 'chat-stream',
   entry: './handler.ts',
-  timeoutSeconds: 300, // 5 minutes
+  timeoutSeconds: 300,
   memoryMB: 1024,
   runtime: 20,
   environment: {
@@ -11,5 +11,22 @@ export const chatStream = defineFunction({
     OPENROUTER_APP_URL:
       process.env.OPENROUTER_APP_URL || 'https://vaultmind.arciniega.io',
     OPENROUTER_APP_NAME: process.env.OPENROUTER_APP_NAME || 'Vaultmind',
+  },
+  // Add this functionUrl configuration
+  functionUrl: {
+    auth: 'NONE', // Allows public access (no IAM required)
+    cors: {
+      allowOrigins: [
+        'https://vaultmind.arciniega.io', // Production domain
+        'http://localhost:3000', // Local development
+      ],
+      allowMethods: ['POST', 'OPTIONS'], // GET not needed for your use case
+      allowHeaders: [
+        'Content-Type',
+        'Authorization',
+        // Add any other headers your frontend sends
+      ],
+      maxAge: 300, // Seconds
+    },
   },
 });
