@@ -16,6 +16,9 @@ frontend:
         - corepack prepare pnpm@latest --activate
         - pnpm --version
 
+        # Generate Amplify resources
+        - npx ampx generate
+
         # Install dependencies strictly
         - pnpm install --frozen-lockfile --ignore-scripts
     build:
