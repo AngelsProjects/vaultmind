@@ -20,12 +20,13 @@ export const chatStream = defineFunction({
         'https://vaultmind.arciniega.io', // Production domain
         'http://localhost:3000', // Local development
       ],
-      allowMethods: ['POST', 'OPTIONS'], // GET not needed for your use case
+      allowMethods: ['GET', 'POST', 'OPTIONS'], // GET not needed for your use case
       allowHeaders: [
         'content-type',
         'authorization',
         // Add any other headers your frontend sends
       ],
+      allowCredentials: false,
       maxAge: 86400, // Seconds
     },
   },
