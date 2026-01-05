@@ -14,7 +14,7 @@ export const chatStream = defineFunction({
   },
   // Add this functionUrl configuration
   functionUrl: {
-    auth: 'NONE', // Allows public access (no IAM required)
+    authType: 'NONE', // Allows public access (no IAM required)
     cors: {
       allowOrigins: [
         'https://vaultmind.arciniega.io', // Production domain
@@ -22,8 +22,8 @@ export const chatStream = defineFunction({
       ],
       allowMethods: ['POST', 'OPTIONS'], // GET not needed for your use case
       allowHeaders: [
-        'Content-Type',
-        'Authorization',
+        'content-type',
+        'authorization',
         // Add any other headers your frontend sends
       ],
       maxAge: 86400, // Seconds
