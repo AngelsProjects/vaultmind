@@ -17,7 +17,7 @@ frontend:
         - pnpm --version
 
         # Generate Amplify resources
-        - npx ampx generate
+        - pnpm dlx ampx generate
 
         # Install dependencies strictly
         - pnpm install --frozen-lockfile --ignore-scripts
