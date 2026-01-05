@@ -3,7 +3,7 @@ import { defineFunction } from '@aws-amplify/backend';
 export const chatStream = defineFunction({
   name: 'chat-stream',
   entry: './handler.ts',
-  timeoutSeconds: 300,
+  timeoutSeconds: 900,
   memoryMB: 1024,
   runtime: 20,
   environment: {
@@ -26,7 +26,7 @@ export const chatStream = defineFunction({
         'Authorization',
         // Add any other headers your frontend sends
       ],
-      maxAge: 300, // Seconds
+      maxAge: 86400, // Seconds
     },
   },
 });
