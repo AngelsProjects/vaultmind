@@ -17,7 +17,7 @@ frontend:
         - pnpm --version
 
         # Generate Amplify resources
-        - pnpm dlx --package=@aws-amplify/backend-cli ampx generate
+        - pnpm dlx --package=@aws-amplify/backend-cli ampx generate outputs
 
         # Install dependencies strictly
         - pnpm install --frozen-lockfile --ignore-scripts
