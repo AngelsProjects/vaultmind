@@ -16,6 +16,9 @@ frontend:
         - corepack prepare pnpm@latest --activate
         - pnpm --version
 
+        # 🚀 DEPLOY BACKEND (THIS WAS MISSING)
+        - pnpm dlx --package=@aws-amplify/backend-cli ampx pipeline-deploy
+        
         # Generate Amplify resources
         - pnpm dlx --package=@aws-amplify/backend-cli ampx generate outputs --app-id $AWS_APP_ID --branch $AWS_BRANCH
 
