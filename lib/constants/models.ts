@@ -96,4 +96,12 @@ export const POPULAR_MODELS: ModelInfo[] = [
     supportsVision: true,
     supportsReasoning: false,
   },
+  {
+    id:'x-ai/grok-4.1-fast',
+    name: 'Grok 4.1 Fast',
+    provider: 'xAI',
+    contextWindow: 2000000,
+    supportsVision: true,
+    supportsReasoning: true,
+  }
 ];
