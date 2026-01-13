@@ -353,22 +353,25 @@ export function MessageList({
         title={rawContentModal.title}
       />
 
-      <EditMessageModal
-        isOpen={editModal.isOpen}
-        onClose={() =>
-          setEditModal({
-            isOpen: false,
-            messageId: '',
-            content: '',
-            attachments: [],
-            isUser: false,
-          })
-        }
-        onSave={handleSaveEdit}
-        initialContent={editModal.content}
-        initialAttachments={editModal.attachments}
-        isUser={editModal.isUser}
-      />
+      {editModal.isOpen && (
+        <EditMessageModal
+          key={editModal.messageId}
+          isOpen={editModal.isOpen}
+          onClose={() =>
+            setEditModal({
+              isOpen: false,
+              messageId: '',
+              content: '',
+              attachments: [],
+              isUser: false,
+            })
+          }
+          onSave={handleSaveEdit}
+          initialContent={editModal.content}
+          initialAttachments={editModal.attachments}
+          isUser={editModal.isUser}
+        />
+      )}
     </>
   );
 }

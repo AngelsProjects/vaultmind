@@ -56,7 +56,6 @@ export function EditMessageModal({
 
           {/* Modal */}
           <motion.div
-            key={`${initialContent}-${initialAttachments.length}`}
             initial={{ opacity: 0, scale: 0.95, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 20 }}
@@ -96,14 +95,14 @@ export function EditMessageModal({
                 </div>
               )}
 
-              {/* Add files button (only for user messages) */}
+              {/* Add files */}
               {isUser && (
                 <div className='mb-4'>
                   <FileUpload onFilesSelected={handleFilesSelected} />
                 </div>
               )}
 
-              {/* Text content */}
+              {/* Text */}
               <div>
                 <label className='block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2'>
                   Content
