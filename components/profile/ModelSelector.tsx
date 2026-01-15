@@ -198,6 +198,16 @@ function ModelItem({
   onSelect: () => void;
   onTogglePin: () => void;
 }) {
+  const getKOrMvalue = (num: number) => {
+    if (num >= 1000000) {
+      return (num / 1000000).toFixed(1).replace(/\.0$/, '') + 'M';
+    } else if (num >= 1000) {
+      return (num / 1000).toFixed(1).replace(/\.0$/, '') + 'K';
+    } else {
+      return num.toString();
+    }
+  };
+
   return (
     <div
       className={`px-3 py-2 hover:bg-gray-50 dark:hover:bg-gray-700/50 cursor-pointer flex items-center justify-between group ${
@@ -222,7 +232,7 @@ function ModelItem({
           )}
         </div>
         <div className='text-xs text-gray-500 dark:text-gray-400'>
-          {model.provider} • {(model.contextWindow / 1000).toFixed(0)}K context
+          {model.provider} • {getKOrMvalue(model.contextWindow)} context
         </div>
       </div>
       <button
