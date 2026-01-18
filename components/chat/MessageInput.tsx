@@ -1,34 +1,44 @@
 'use client';
 
-import { useState, useRef, KeyboardEvent } from 'react';
+import { useState, useRef, KeyboardEvent, useEffect } from 'react';
 import { FileUpload } from './FileUpload';
 import { AttachmentPreview } from './AttachmentPreview';
 import { Attachment } from '@/lib/types/chat';
+
+const DRAFT_KEY = 'vaultmind-chat-draft';
 
 interface MessageInputProps {
   onSendMessage: (content: string, attachments?: Attachment[]) => void;
   disabled?: boolean;
   onCancel?: (() => void) | undefined;
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 export function MessageInput({
   onSendMessage,
   disabled,
   onCancel,
+  onDirtyChange,
 }: MessageInputProps) {
   const [input, setInput] = useState('');
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  const updateDirtyState = (text: string, atts: Attachment[]) => {
+    onDirtyChange?.(text.trim().length > 0 || atts.length > 0);
+  };
 
   const handleSend = () => {
     if ((!input.trim() && attachments.length === 0) || disabled) return;
 
     onSendMessage(
       input.trim(),
-      attachments.length > 0 ? attachments : undefined
+      attachments.length > 0 ? attachments : undefined,
     );
     setInput('');
     setAttachments([]);
+    updateDirtyState('', []);
+    localStorage.removeItem(DRAFT_KEY);
 
     // Reset textarea height
     if (textareaRef.current) {
@@ -44,7 +54,9 @@ export function MessageInput({
   };
 
   const handleInput = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    setInput(e.target.value);
+    const value = e.target.value;
+    setInput(value);
+    updateDirtyState(value, attachments);
 
     // Auto-resize textarea
     e.target.style.height = 'auto';
@@ -52,12 +64,35 @@ export function MessageInput({
   };
 
   const handleFilesSelected = (newAttachments: Attachment[]) => {
-    setAttachments((prev) => [...prev, ...newAttachments]);
+    setAttachments((prev) => {
+      const next = [...prev, ...newAttachments];
+      updateDirtyState(input, next);
+      return next;
+    });
   };
 
   const removeAttachment = (id: string) => {
-    setAttachments((prev) => prev.filter((att) => att.id !== id));
+    setAttachments((prev) => {
+      const next = prev.filter((att) => att.id !== id);
+      updateDirtyState(input, next);
+      return next;
+    });
   };
+
+  useEffect(() => {
+    const saved = localStorage.getItem(DRAFT_KEY);
+    if (saved) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setInput(saved);
+      onDirtyChange?.(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (input.trim()) {
+      localStorage.setItem(DRAFT_KEY, input);
+    }
+  }, [input]);
 
   return (
     <div className='flex-1'>

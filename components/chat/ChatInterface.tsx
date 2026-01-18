@@ -6,11 +6,12 @@ import { MessageInput } from './MessageInput';
 import { MessageList } from './MessageList';
 import { FileUploadWarning } from './FileUploadWarning';
 import { MessageSkeleton } from '../ui/SkeletonLoader';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { APIMessage, Attachment, Message } from '@/lib/types/chat';
 import { parseSSEStream } from '@/lib/ai/streaming';
 import { attachmentToDataURL, isImageType } from '@/lib/utils/file-upload';
 import { useStreamingMessage } from '@/lib/hooks/useStreamingMessage';
+import { useUnsavedChanges } from '@/lib/hooks/useUnsavedChanges';
 import { Profile } from '@/lib/types/profile';
 
 interface ChatInterfaceProps {
@@ -22,11 +23,23 @@ export function ChatInterface({
   activeProfile,
   onOpenProfileManager,
 }: ChatInterfaceProps) {
+  const [hasUnsavedInput, setHasUnsavedInput] = useState(false);
+
   const [messages, setMessages] = useState<Message[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
+
+  const hasConversation = messages.length > 0;
+  const isStreaming = isLoading; // already true while AI streams
+
+  const shouldBlockNavigation =
+    hasUnsavedInput || hasConversation || isStreaming;
+
+  useUnsavedChanges(shouldBlockNavigation);
+
   const { debouncedUpdate, cleanup } = useStreamingMessage();
+
   const pendingRetryRef = useRef(false);
 
   // Apply client-side sliding window based on profile's chatMemory setting
@@ -37,7 +50,7 @@ export function ChatInterface({
       if (msgs.length <= maxMessages) return msgs;
       return msgs.slice(-maxMessages);
     },
-    [activeProfile]
+    [activeProfile],
   );
 
   /**
@@ -130,7 +143,7 @@ export function ChatInterface({
               profile: activeProfile,
             }),
             signal: abortControllerRef.current.signal,
-          }
+          },
         );
 
         if (!response.ok) {
@@ -198,12 +211,12 @@ export function ChatInterface({
       applyWindow,
       messageToAPIMessage,
       debouncedUpdate,
-    ]
+    ],
   );
 
   const handleSendMessage = async (
     content: string,
-    attachments?: Attachment[]
+    attachments?: Attachment[],
   ) => {
     if (
       (!content.trim() && !attachments?.length) ||
@@ -248,7 +261,7 @@ export function ChatInterface({
             profile: activeProfile,
           }),
           signal: abortControllerRef.current.signal,
-        }
+        },
       );
 
       if (!response.ok) {
@@ -321,7 +334,7 @@ export function ChatInterface({
       messageId: string,
       newContent: string,
       newAttachments: Attachment[],
-      retry: boolean
+      retry: boolean,
     ) => {
       if (!activeProfile || isLoading) return;
 
@@ -368,7 +381,7 @@ export function ChatInterface({
         }, 0);
       }
     },
-    [activeProfile, isLoading, callAPI]
+    [activeProfile, isLoading, callAPI],
   );
 
   const handleDeleteMessage = useCallback((messageId: string) => {
@@ -383,7 +396,7 @@ export function ChatInterface({
         const nextMessage = prevMessages[messageIndex + 1];
         if (nextMessage && nextMessage.role === 'assistant') {
           return prevMessages.filter(
-            (_, i) => i !== messageIndex && i !== messageIndex + 1
+            (_, i) => i !== messageIndex && i !== messageIndex + 1,
           );
         }
       }
@@ -393,7 +406,7 @@ export function ChatInterface({
         const prevMessage = prevMessages[messageIndex - 1];
         if (prevMessage && prevMessage.role === 'user') {
           return prevMessages.filter(
-            (_, i) => i !== messageIndex - 1 && i !== messageIndex
+            (_, i) => i !== messageIndex - 1 && i !== messageIndex,
           );
         }
       }
@@ -431,13 +444,14 @@ export function ChatInterface({
         }, 0);
       }
     },
-    [activeProfile, isLoading, callAPI]
+    [activeProfile, isLoading, callAPI],
   );
 
   const handleClearConversation = useCallback(() => {
     cleanup();
     setMessages([]);
     setError(null);
+    setHasUnsavedInput(false);
   }, [cleanup]);
 
   const handleCancelRequest = useCallback(() => {
@@ -446,6 +460,23 @@ export function ChatInterface({
     }
     cleanup();
   }, [cleanup]);
+
+  useEffect(() => {
+    if (!shouldBlockNavigation) return;
+
+    const handlePopState = () => {
+      const confirmed = window.confirm(
+        'You have an active conversation. Are you sure you want to leave this page?',
+      );
+
+      if (!confirmed) {
+        history.pushState(null, '', window.location.href);
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [shouldBlockNavigation]);
 
   if (!activeProfile) {
     return (
@@ -542,6 +573,7 @@ export function ChatInterface({
             onSendMessage={handleSendMessage}
             disabled={isLoading}
             onCancel={isLoading ? handleCancelRequest : undefined}
+            onDirtyChange={setHasUnsavedInput}
           />
           <ClearButton
             onClear={handleClearConversation}
