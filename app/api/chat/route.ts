@@ -77,11 +77,11 @@ export async function POST(request: NextRequest) {
 
     const maxMessages = profile?.chatMemory || 12;
     const windowedMessages = applyContextWindow(
-      validated.messages as Message[],
+      apiMessages as Message[],
       maxMessages,
     );
 
-    // Stream response
+    // 3. Pass to OpenRouter
     const stream = await streamChatCompletionWithProfile(
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       windowedMessages as any[],

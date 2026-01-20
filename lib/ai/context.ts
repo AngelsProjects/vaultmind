@@ -82,47 +82,64 @@ export function isApproachingTokenLimit(
 
 export function transformMessagesForAPI(messages: Message[]): APIMessage[] {
   return messages.map((msg) => {
-    // 1. If content is already an array (API format), return as is
-    if (Array.isArray(msg.content)) {
-      return { role: msg.role, content: msg.content };
-    }
+    const role = msg.role;
 
-    // 2. If content is a simple string, return as is
+    // 1. Handle simple string content
     if (typeof msg.content === 'string') {
-      return { role: msg.role, content: msg.content };
+      return { role, content: msg.content as APIContent };
     }
 
-    // 3. If content is the UI object { text, attachments }
-    if (typeof msg.content === 'object' && msg.content !== null) {
-      const contentParts:
-        | string
-        | (
-            | {
-                type: 'text';
-                text: string;
-              }
-            | {
-                type: 'image_url';
-                image_url: {
-                  url: string;
-                };
-              }
-          )[] = [];
+    // 2. Handle UI MessageContent object { text: string, attachments: Attachment[] }
+    if (
+      typeof msg.content === 'object' &&
+      msg.content !== null &&
+      !Array.isArray(msg.content)
+    ) {
+      type Part =
+        | { type: 'text'; text: string }
+        | { type: 'image_url'; image_url: { url: string } }
+        | {
+            id?: string;
+            name?: string;
+            type:
+              | 'image/png'
+              | 'image/jpeg'
+              | 'image/jpg'
+              | 'image/webp'
+              | 'image/gif'
+              | 'text/plain'
+              | 'text/markdown'
+              | 'application/json'
+              | 'text/csv'
+              | 'text/xml'
+              | 'text/html';
+            size?: number;
+            data?: string;
+          };
 
-      if (msg.content.text) {
-        contentParts.push({ type: 'text', text: msg.content.text });
+      const parts: Part[] = [];
+
+      // Add text part if it exists and isn't empty
+      if (msg.content.text && msg.content.text.trim() !== '') {
+        parts.push({
+          type: 'text',
+          text: msg.content.text,
+        });
       }
 
+      // Add attachments
       if (Array.isArray(msg.content.attachments)) {
         msg.content.attachments.forEach((att) => {
           if (att.type.startsWith('image/')) {
-            contentParts.push({
+            parts.push({
               type: 'image_url',
-              image_url: { url: att.data },
+              image_url: {
+                url: att.data, // Ensure this is the full data:image/... string
+              },
             });
           } else {
-            // Append non-image file content as text
-            contentParts.push({
+            // For non-image files, append to text parts
+            parts.push({
               type: 'text',
               text: `\n[File: ${att.name}]\n${att.data}`,
             });
@@ -130,14 +147,36 @@ export function transformMessagesForAPI(messages: Message[]): APIMessage[] {
         });
       }
 
-      // Fallback if both text and attachments were empty
-      if (contentParts.length === 0) {
-        return { role: msg.role, content: '' };
+      // If we have no parts but it's a user message, the API requires content.
+      if (parts.length === 0) {
+        return { role, content: '' as APIContent };
       }
 
-      return { role: msg.role, content: contentParts };
+      // If there's only one part and it's text, some SDKs prefer a string
+      if (parts.length === 1 && parts[0]?.type === 'text') {
+        return { role, content: parts[0].text as APIContent };
+      }
+
+      return { role, content: parts as APIContent };
     }
 
-    return { role: msg.role, content: String(msg.content || '') };
+    // 3. If it's already an array (API format), validate parts
+    if (Array.isArray(msg.content)) {
+      const validatedParts = msg.content.map((part) => {
+        if (part.type === 'text') {
+          return { type: 'text', text: part.text || '' };
+        }
+        if (part.type === 'image_url') {
+          return {
+            type: 'image_url',
+            image_url: { url: part.image_url?.url || part.imageUrl?.url || '' },
+          };
+        }
+        return part;
+      });
+      return { role, content: validatedParts as APIContent };
+    }
+
+    return { role, content: String(msg.content || '') as APIContent };
   });
 }

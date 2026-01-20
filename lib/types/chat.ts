@@ -13,6 +13,10 @@ export const AttachmentTypeSchema = z.enum([
   'text/markdown',
   'application/json',
   'text/csv',
+  'text/xml',
+  'text/html',
+  'text',
+  'image_url',
 ]);
 
 export type AttachmentType = z.infer<typeof AttachmentTypeSchema>;
