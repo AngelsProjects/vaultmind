@@ -1,21 +1,21 @@
-import { OpenRouter } from '@openrouter/sdk';
+// import { OpenRouter } from '@openrouter/sdk';
 import { getEnv } from '@/lib/security/validator';
 import { DEFAULT_SYSTEM_PROMPT } from './system-prompt';
 import type { Profile } from '@/lib/types/profile';
-import { ChatGenerationParams, Message } from '@openrouter/sdk/models';
+import { Message } from '@openrouter/sdk/models';
 
-interface StreamChunk {
+/* interface StreamChunk {
   choices: Array<{
     delta?: {
       content?: string;
     };
   }>;
-}
+} */
 
 /**
  * Initialize OpenRouter client with user's API key or fallback to env
  */
-function createOpenRouterClient(apiKey?: string) {
+/* function createOpenRouterClient(apiKey?: string) {
   const env = getEnv();
 
   // Use user's API key if provided, otherwise use environment variable
@@ -23,7 +23,7 @@ function createOpenRouterClient(apiKey?: string) {
 
   if (!effectiveApiKey) {
     throw new Error(
-      'No API key available. Please add your OpenRouter API key in profile settings.'
+      'No API key available. Please add your OpenRouter API key in profile settings.',
     );
   }
 
@@ -32,92 +32,117 @@ function createOpenRouterClient(apiKey?: string) {
     httpReferer: env.OPENROUTER_APP_URL,
     xTitle: env.OPENROUTER_APP_NAME,
   });
-}
+} */
 
+/**
+ * Manually stream from OpenRouter API to bypass SDK validation issues
+ */
 export async function streamChatCompletionWithProfile(
-  messages: Message[],
-  profile?: Profile
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  messages: any[], // Use any[] to allow the transformed multi-modal structure
+  profile?: Profile,
 ): Promise<ReadableStream> {
-  // Use profile's API key if available
-  const client = createOpenRouterClient(profile?.apiKey);
   const env = getEnv();
+  const apiKey = profile?.apiKey || env.OPENROUTER_API_KEY;
 
-  // Use profile settings if available, otherwise fall back to env
+  if (!apiKey) {
+    throw new Error('No API key available.');
+  }
+
   const systemPrompt =
     profile?.systemPrompt === 'custom' && profile?.customSystemPrompt
       ? profile.customSystemPrompt
       : DEFAULT_SYSTEM_PROMPT;
 
-  const messagesWithSystem: Array<Message> = [
-    { role: 'system', content: systemPrompt },
-    ...messages,
-  ];
-
-  // Build parameters - using any to bypass type issues with the SDK
-  const params: ChatGenerationParams & {
-    top_k?: number;
-    repetition_penalty?: number;
-    min_p?: number;
-    top_a?: number;
-    reasoning?: {
-      effort: 'low' | 'medium' | 'high' | 'xhigh' | 'minimal' | 'none';
-    };
-  } = {
+  // Construct the payload manually
+  const payload = {
     model: profile?.model || env.OPENROUTER_MODEL,
-    messages: messagesWithSystem,
+    messages: [{ role: 'system', content: systemPrompt }, ...messages],
     stream: true,
-
-    // Core sampling parameters
     temperature: profile?.temperature ?? env.OPENROUTER_TEMPERATURE,
-    topP: profile?.topP ?? env.OPENROUTER_TOP_P,
-
-    // Penalty parameters
-    frequencyPenalty:
+    top_p: profile?.topP ?? env.OPENROUTER_TOP_P,
+    frequency_penalty:
       profile?.frequencyPenalty ?? env.OPENROUTER_FREQUENCY_PENALTY,
-    presencePenalty:
+    presence_penalty:
       profile?.presencePenalty ?? env.OPENROUTER_PRESENCE_PENALTY,
-
-    // Additional sampling parameters
-    top_k: profile?.topK ?? env.OPENROUTER_TOP_K,
-    repetition_penalty:
-      profile?.repetitionPenalty ?? env.OPENROUTER_REPETITION_PENALTY,
-    min_p: profile?.minP ?? env.OPENROUTER_MIN_P,
-    top_a: profile?.topA ?? env.OPENROUTER_TOP_A,
-
-    // Max tokens
-    ...((profile?.maxTokens || env.OPENROUTER_MAX_TOKENS) > 0 && {
-      max_tokens: profile?.maxTokens || env.OPENROUTER_MAX_TOKENS,
-    }),
-
-    // Reasoning parameters
-    ...((profile?.enableReasoning ?? env.OPENROUTER_ENABLE_REASONING) && {
+    max_tokens: profile?.maxTokens || env.OPENROUTER_MAX_TOKENS || undefined,
+    // OpenRouter specific extensions
+    transforms: ['middle-out'],
+    ...(profile?.enableReasoning && {
       reasoning: {
-        effort: profile?.reasoningEffort || env.OPENROUTER_REASONING_EFFORT,
+        effort: profile?.reasoningEffort || 'medium',
       },
     }),
   };
 
-  // Type assertion to work around SDK type issues
-  const stream = (await client.chat.send(params)) as AsyncIterable<StreamChunk>;
+  const response = await fetch(
+    'https://openrouter.ai/api/v1/chat/completions',
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'HTTP-Referer':
+          env.OPENROUTER_APP_URL || 'https://vaultmind.arciniega.io',
+        'X-Title': env.OPENROUTER_APP_NAME || 'Vaultmind',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    },
+  );
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(`OpenRouter API error: ${response.status} - ${errorText}`);
+  }
 
   return new ReadableStream({
     async start(controller) {
-      try {
-        for await (const chunk of stream) {
-          const content = chunk.choices[0]?.delta?.content;
+      const reader = response.body?.getReader();
+      if (!reader) return;
 
-          if (content) {
-            const data = JSON.stringify({ content, done: false });
-            controller.enqueue(new TextEncoder().encode(`data: ${data}\n\n`));
+      const decoder = new TextDecoder();
+      let buffer = '';
+
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split('\n');
+          buffer = lines.pop() || '';
+
+          for (const line of lines) {
+            const cleanLine = line.trim();
+            if (!cleanLine || cleanLine === 'data: [DONE]') continue;
+            if (cleanLine.startsWith('data: ')) {
+              try {
+                const json = JSON.parse(cleanLine.replace('data: ', ''));
+                const content = json.choices?.[0]?.delta?.content || '';
+
+                if (content) {
+                  const data = JSON.stringify({ content, done: false });
+                  controller.enqueue(
+                    new TextEncoder().encode(`data: ${data}\n\n`),
+                  );
+                }
+              } catch (e) {
+                console.error('Error parsing SSE line', e);
+              }
+            }
           }
         }
 
-        // Send done signal
-        const doneData = JSON.stringify({ content: '', done: true });
-        controller.enqueue(new TextEncoder().encode(`data: ${doneData}\n\n`));
+        controller.enqueue(
+          new TextEncoder().encode(
+            `data: ${JSON.stringify({ content: '', done: true })}\n\n`,
+          ),
+        );
         controller.close();
       } catch (error) {
         controller.error(error);
+      } finally {
+        reader.releaseLock();
       }
     },
   });
@@ -128,7 +153,7 @@ export async function streamChatCompletionWithProfile(
  * Returns a ReadableStream that can be piped to Response
  */
 export async function streamChatCompletion(
-  messages: Message[]
+  messages: Message[],
 ): Promise<ReadableStream> {
   return streamChatCompletionWithProfile(messages);
 }
