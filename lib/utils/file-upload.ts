@@ -85,24 +85,15 @@ export async function readTextFile(file: File): Promise<string> {
  * Validate and convert File to Attachment
  */
 export async function processFile(file: File): Promise<Attachment> {
-  // Check file type
   if (!isAllowedFileType(file.type)) {
-    throw new Error(
-      `File type ${file.type} not allowed. Supported: ${ALLOWED_MIME_TYPES.join(
-        ', ',
-      )}`,
-    );
+    throw new Error(`File type ${file.type} not allowed.`);
   }
 
-  // Check file size
   const sizeLimit = getFileSizeLimit(file.type as AttachmentType);
   if (file.size > sizeLimit) {
-    throw new Error(
-      `File too large. Maximum size: ${formatFileSize(sizeLimit)}`,
-    );
+    throw new Error(`File too large.`);
   }
 
-  // Convert to base64
   const data = await fileToBase64(file);
 
   return {
@@ -118,5 +109,5 @@ export async function processFile(file: File): Promise<Attachment> {
  * Create data URL from attachment
  */
 export function attachmentToDataURL(attachment: Attachment): string {
-  return `data:${attachment.type};base64,${attachment.data}`;
+  return attachment.data;
 }

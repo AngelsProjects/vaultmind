@@ -82,55 +82,62 @@ export function isApproachingTokenLimit(
 
 export function transformMessagesForAPI(messages: Message[]): APIMessage[] {
   return messages.map((msg) => {
-    // If it's a simple string, return as is
+    // 1. If content is already an array (API format), return as is
+    if (Array.isArray(msg.content)) {
+      return { role: msg.role, content: msg.content };
+    }
+
+    // 2. If content is a simple string, return as is
     if (typeof msg.content === 'string') {
       return { role: msg.role, content: msg.content };
     }
 
-    // If it has attachments, build the content array
-    const contentParts:
-      | string
-      | (
-          | {
-              type: 'text';
-              text: string;
-            }
-          | {
-              type: 'image_url';
-              image_url: {
-                url: string;
-              };
-            }
-        )[] = [];
+    // 3. If content is the UI object { text, attachments }
+    if (typeof msg.content === 'object' && msg.content !== null) {
+      const contentParts:
+        | string
+        | (
+            | {
+                type: 'text';
+                text: string;
+              }
+            | {
+                type: 'image_url';
+                image_url: {
+                  url: string;
+                };
+              }
+          )[] = [];
 
-    // 1. Add text if present
-    if (msg.content.text) {
-      contentParts.push({ type: 'text', text: msg.content.text });
-    }
+      if (msg.content.text) {
+        contentParts.push({ type: 'text', text: msg.content.text });
+      }
 
-    // 2. Add images
-    msg.content.attachments.forEach((att) => {
-      if (att.type.startsWith('image/')) {
-        contentParts.push({
-          type: 'image_url',
-          image_url: {
-            url: att.data, // This is now the full Data URL
-          },
-        });
-      } else {
-        // Handle text attachments (CSV, JSON, etc.) by appending to text
-        // Note: Most Vision models don't "read" non-image attachments
-        // unless injected into the text prompt.
-        contentParts.push({
-          type: 'text',
-          text: `\n[Attachment: ${att.name}]\n${att.data}`,
+      if (Array.isArray(msg.content.attachments)) {
+        msg.content.attachments.forEach((att) => {
+          if (att.type.startsWith('image/')) {
+            contentParts.push({
+              type: 'image_url',
+              image_url: { url: att.data },
+            });
+          } else {
+            // Append non-image file content as text
+            contentParts.push({
+              type: 'text',
+              text: `\n[File: ${att.name}]\n${att.data}`,
+            });
+          }
         });
       }
-    });
 
-    return {
-      role: msg.role,
-      content: contentParts,
-    };
+      // Fallback if both text and attachments were empty
+      if (contentParts.length === 0) {
+        return { role: msg.role, content: '' };
+      }
+
+      return { role: msg.role, content: contentParts };
+    }
+
+    return { role: msg.role, content: String(msg.content || '') };
   });
 }

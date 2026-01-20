@@ -102,10 +102,11 @@ export const handler = awslambda.streamifyResponse(
           return /sk-[a-zA-Z0-9]{20,}/i.test(msg.content);
         }
         if (Array.isArray(msg.content)) {
+          // Check only text parts for secrets
           return msg.content.some(
             (part) =>
               part.type === 'text' &&
-              part.text &&
+              typeof part.text === 'string' &&
               /sk-[a-zA-Z0-9]{20,}/i.test(part.text),
           );
         }
