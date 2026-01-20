@@ -384,7 +384,7 @@ export function ChatInterface({
     [activeProfile, isLoading, callAPI],
   );
 
-  const handleDeleteMessage = useCallback((messageId: string) => {
+  const handleDeleteMessage = useCallback((messageId?: string) => {
     setMessages((prevMessages) => {
       const messageIndex = prevMessages.findIndex((m) => m.id === messageId);
       if (messageIndex === -1) return prevMessages;
@@ -416,7 +416,7 @@ export function ChatInterface({
   }, []);
 
   const handleRetryMessage = useCallback(
-    async (messageId: string) => {
+    async (messageId?: string) => {
       if (!activeProfile || isLoading) return;
 
       let updatedMessagesForAPI: Message[] = [];

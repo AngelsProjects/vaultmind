@@ -19,10 +19,10 @@ interface MessageListProps {
     messageId: string,
     content: string,
     attachments: Attachment[],
-    retry: boolean
+    retry: boolean,
   ) => void;
-  onDeleteMessage: (messageId: string) => void;
-  onRetryMessage: (messageId: string) => void;
+  onDeleteMessage: (messageId?: string) => void;
+  onRetryMessage: (messageId?: string) => void;
 }
 
 export function MessageList({
@@ -98,19 +98,20 @@ export function MessageList({
     const attachments =
       typeof message.content === 'object' ? message.content.attachments : [];
 
-    setEditModal({
-      isOpen: true,
-      messageId: message.id,
-      content,
-      attachments,
-      isUser: message.role === 'user',
-    });
+    if (message.id)
+      setEditModal({
+        isOpen: true,
+        messageId: message.id,
+        content,
+        attachments,
+        isUser: message.role === 'user',
+      });
   };
 
   const handleSaveEdit = (
     content: string,
     attachments: Attachment[],
-    retry: boolean
+    retry: boolean,
   ) => {
     onEditMessage(editModal.messageId, content, attachments, retry);
   };
@@ -247,10 +248,13 @@ export function MessageList({
                         {isUser ? 'You' : 'AI Assistant'}
                       </span>
                       <span className='text-xs opacity-50 ml-auto'>
-                        {new Date(message.timestamp).toLocaleTimeString([], {
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        })}
+                        {new Date(message.timestamp ?? '').toLocaleTimeString(
+                          [],
+                          {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          },
+                        )}
                       </span>
                     </div>
 
