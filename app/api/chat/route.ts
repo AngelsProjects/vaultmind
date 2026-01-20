@@ -4,10 +4,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { validateChatRequest } from '@/lib/security/validator';
 import { detectSecretsInMessages } from '@/lib/security/secret-detector';
 import { createUserError, sanitizeError } from '@/lib/security/sanitizer';
-import { applyContextWindow } from '@/lib/ai/context';
+import { applyContextWindow, transformMessagesForAPI } from '@/lib/ai/context';
 import { streamChatCompletionWithProfile } from '@/lib/ai/openrouter';
 import { Profile } from '@/lib/types/profile';
-import type { Message } from '@openrouter/sdk/models';
+import { Message } from '@/lib/types/chat';
 
 /**
  * POST /api/chat
@@ -26,17 +26,21 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
     const { messages, profile } = body as {
-      messages: unknown;
+      messages: Message[];
       profile?: Profile;
     };
 
-    const validated = validateChatRequest({ messages });
+    // 1. Transform UI messages to API messages (handling attachments)
+    const apiMessages = transformMessagesForAPI(messages);
+
+    // 2. Validate the transformed messages
+    const validated = validateChatRequest({ messages: apiMessages });
 
     // Detect secrets in all messages
     const secretMatches = detectSecretsInMessages(
       validated.messages.filter(
-        (message) => message.role === 'user' || message.role === 'system'
-      )
+        (message) => message.role === 'user' || message.role === 'system',
+      ),
     );
 
     if (secretMatches.length > 0) {
@@ -50,9 +54,9 @@ export async function POST(request: NextRequest) {
         createUserError(
           `Security warning: Detected ${firstMatch.pattern} in message ${messageNum}. Please remove all API keys, tokens, and credentials before submitting.`,
           'SECRET_DETECTED',
-          `Found ${secretMatches.length} potential secret(s)`
+          `Found ${secretMatches.length} potential secret(s)`,
         ),
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -64,25 +68,24 @@ export async function POST(request: NextRequest) {
           createUserError(
             'Invalid API key format. OpenRouter keys should start with "sk-or-"',
             'INVALID_API_KEY',
-            'Please check your API key'
+            'Please check your API key',
           ),
-          { status: 400 }
+          { status: 400 },
         );
       }
     }
 
     const maxMessages = profile?.chatMemory || 12;
     const windowedMessages = applyContextWindow(
-      validated.messages,
-      maxMessages
+      validated.messages as Message[],
+      maxMessages,
     );
 
-    const typedMessages = windowedMessages as Message[];
-
-    // Stream response - API key will be used from profile if available
+    // Stream response
     const stream = await streamChatCompletionWithProfile(
-      typedMessages,
-      profile
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      windowedMessages as any[],
+      profile,
     );
 
     return new Response(stream, {
@@ -99,9 +102,9 @@ export async function POST(request: NextRequest) {
         createUserError(
           'Invalid request format',
           'VALIDATION_ERROR',
-          'Please check your message format'
+          'Please check your message format',
         ),
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -114,9 +117,9 @@ export async function POST(request: NextRequest) {
         createUserError(
           'Invalid or expired API key',
           'AUTHENTICATION_ERROR',
-          'Please check your OpenRouter API key in profile settings'
+          'Please check your OpenRouter API key in profile settings',
         ),
-        { status: 401 }
+        { status: 401 },
       );
     }
 
@@ -124,9 +127,9 @@ export async function POST(request: NextRequest) {
       createUserError(
         sanitizeError(error),
         'INTERNAL_ERROR',
-        'An error occurred while processing your request'
+        'An error occurred while processing your request',
       ),
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

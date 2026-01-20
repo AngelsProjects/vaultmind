@@ -59,7 +59,7 @@ export const handler = awslambda.streamifyResponse(
       };
       responseStream = awslambda.HttpResponseStream.from(
         responseStream,
-        metadata
+        metadata,
       );
       responseStream.end();
       return;
@@ -77,7 +77,7 @@ export const handler = awslambda.streamifyResponse(
 
     responseStream = awslambda.HttpResponseStream.from(
       responseStream,
-      metadata
+      metadata,
     );
 
     try {
@@ -90,7 +90,7 @@ export const handler = awslambda.streamifyResponse(
         responseStream.write(
           JSON.stringify({
             error: 'Invalid request: messages array required',
-          })
+          }),
         );
         responseStream.end();
         return;
@@ -98,10 +98,18 @@ export const handler = awslambda.streamifyResponse(
 
       // Basic secret detection
       const hasSecrets = messages.some((msg) => {
-        const content = typeof msg.content === 'string' ? msg.content : '';
-        return /sk-[a-zA-Z0-9]{20,}|sk-or-v1-[a-zA-Z0-9-]{20,}|sk-ant-[a-zA-Z0-9-]{20,}/i.test(
-          content
-        );
+        if (typeof msg.content === 'string') {
+          return /sk-[a-zA-Z0-9]{20,}/i.test(msg.content);
+        }
+        if (Array.isArray(msg.content)) {
+          return msg.content.some(
+            (part) =>
+              part.type === 'text' &&
+              part.text &&
+              /sk-[a-zA-Z0-9]{20,}/i.test(part.text),
+          );
+        }
+        return false;
       });
 
       if (hasSecrets) {
@@ -109,7 +117,7 @@ export const handler = awslambda.streamifyResponse(
           JSON.stringify({
             error: 'SECRET_DETECTED',
             message: 'Security warning: API keys detected in message',
-          })
+          }),
         );
         responseStream.end();
         return;
@@ -123,7 +131,7 @@ export const handler = awslambda.streamifyResponse(
           JSON.stringify({
             error: 'NO_API_KEY',
             message: 'No API key provided',
-          })
+          }),
         );
         responseStream.end();
         return;
@@ -132,7 +140,8 @@ export const handler = awslambda.streamifyResponse(
       console.log('Creating OpenRouter client...');
       const client = new OpenRouter({
         apiKey,
-        httpReferer: process.env.OPENROUTER_APP_URL || 'https://vaultmind.arciniega.io',
+        httpReferer:
+          process.env.OPENROUTER_APP_URL || 'https://vaultmind.arciniega.io',
         xTitle: process.env.OPENROUTER_APP_NAME || 'Vaultmind',
       });
 
@@ -185,7 +194,7 @@ export const handler = awslambda.streamifyResponse(
           JSON.stringify({
             error: 'STREAM_ERROR',
             message: errorMessage,
-          })
+          }),
         );
       } catch (writeError) {
         console.error('Error writing error response:', writeError);
@@ -193,5 +202,5 @@ export const handler = awslambda.streamifyResponse(
 
       responseStream.end();
     }
-  }
+  },
 );

@@ -61,13 +61,8 @@ export async function fileToBase64(file: File): Promise<string> {
     const reader = new FileReader();
     reader.onload = () => {
       const result = reader.result as string;
-      // Remove data URL prefix (data:image/png;base64,...)
-      const base64 = result.split(',')[1];
-      if (!base64) {
-        reject(new Error('Failed to convert file to base64'));
-        return;
-      }
-      resolve(base64);
+
+      resolve(result);
     };
     reader.onerror = () => reject(reader.error);
     reader.readAsDataURL(file);
@@ -94,8 +89,8 @@ export async function processFile(file: File): Promise<Attachment> {
   if (!isAllowedFileType(file.type)) {
     throw new Error(
       `File type ${file.type} not allowed. Supported: ${ALLOWED_MIME_TYPES.join(
-        ', '
-      )}`
+        ', ',
+      )}`,
     );
   }
 
@@ -103,7 +98,7 @@ export async function processFile(file: File): Promise<Attachment> {
   const sizeLimit = getFileSizeLimit(file.type as AttachmentType);
   if (file.size > sizeLimit) {
     throw new Error(
-      `File too large. Maximum size: ${formatFileSize(sizeLimit)}`
+      `File too large. Maximum size: ${formatFileSize(sizeLimit)}`,
     );
   }
 

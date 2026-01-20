@@ -95,10 +95,10 @@ export type OpenRouterMessage = APIMessage;
  * Uses MessageContent (with attachments) instead of APIContent
  */
 export const MessageSchema = z.object({
-  id: z.string(),
+  id: z.string().optional(),
   role: z.enum(['user', 'assistant', 'system']),
   content: MessageContentSchema, // Use UI content format
-  timestamp: z.number(),
+  timestamp: z.number().optional(),
 });
 
 export type Message = z.infer<typeof MessageSchema>;
