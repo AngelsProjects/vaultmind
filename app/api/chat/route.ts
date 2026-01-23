@@ -4,8 +4,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { validateChatRequest } from '@/lib/security/validator';
 import { detectSecretsInMessages } from '@/lib/security/secret-detector';
 import { createUserError, sanitizeError } from '@/lib/security/sanitizer';
-import { applyContextWindow, transformMessagesForAPI } from '@/lib/ai/context';
-import { streamChatCompletionWithProfile } from '@/lib/ai/openrouter';
+import { /* applyContextWindow, */ transformMessagesForAPI } from '@/lib/ai/context';
+// import { streamChatCompletionWithProfile } from '@/lib/ai/openrouter';
 import { Profile } from '@/lib/types/profile';
 import { Message } from '@/lib/types/chat';
 
@@ -75,20 +75,20 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const maxMessages = profile?.chatMemory || 12;
-    const windowedMessages = applyContextWindow(
+    // const maxMessages = profile?.chatMemory || 12;
+   /*  const windowedMessages = applyContextWindow(
       apiMessages as Message[],
       maxMessages,
-    );
+    ); */
 
-    // 3. Pass to OpenRouter
+   /*  // 3. Pass to OpenRouter
     const stream = await streamChatCompletionWithProfile(
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       windowedMessages as any[],
       profile,
-    );
+    ); */
 
-    return new Response(stream, {
+    return new Response('Not implemented', {
       headers: {
         'Content-Type': 'text/event-stream',
         'Cache-Control': 'no-cache, no-transform',

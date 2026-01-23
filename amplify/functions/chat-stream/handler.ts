@@ -1,6 +1,18 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import {
+  createUserError,
+  sanitizeError,
+} from './../../../lib/security/sanitizer';
+import { detectSecretsInMessages } from './../../../lib/security/secret-detector';
+import { validateChatRequest } from './../../../lib/security/validator';
+import {
+  transformMessagesForAPI,
+  applyContextWindow,
+} from './../../../lib/ai/context';
+import { streamChatCompletionToNodeResponse } from './../../../lib/ai/openrouter';
+import { Profile } from './../../../lib/types/profile';
+import { Message } from './../../../lib/types/chat';
 import type { APIGatewayProxyEventV2 } from 'aws-lambda';
-import { OpenRouter } from '@openrouter/sdk';
 
 // Global declaration for Lambda streaming
 declare const awslambda: {
@@ -9,31 +21,6 @@ declare const awslambda: {
     from: (stream: any, metadata: any) => any;
   };
 };
-
-interface Message {
-  role: 'user' | 'assistant' | 'system';
-  content:
-    | string
-    | Array<{ type: string; text?: string; image_url?: { url: string } }>;
-}
-
-interface Profile {
-  apiKey?: string;
-  model?: string;
-  temperature?: number;
-  topP?: number;
-  chatMemory?: number;
-  customSystemPrompt?: string;
-  maxTokens?: number;
-  topK?: number;
-  frequencyPenalty?: number;
-  presencePenalty?: number;
-  repetitionPenalty?: number;
-  minP?: number;
-  topA?: number;
-  enableReasoning?: boolean;
-  reasoningEffort?: 'low' | 'medium' | 'high' | 'xhigh';
-}
 
 interface RequestBody {
   messages: Message[];
@@ -81,126 +68,115 @@ export const handler = awslambda.streamifyResponse(
     );
 
     try {
-      console.log('Received event:', JSON.stringify(event));
-
       const body: RequestBody = JSON.parse(event.body || '{}');
-      const { messages, profile } = body;
-
-      if (!messages || !Array.isArray(messages)) {
-        responseStream.write(
-          JSON.stringify({
-            error: 'Invalid request: messages array required',
-          }),
-        );
-        responseStream.end();
-        return;
-      }
-
-      // Basic secret detection
-      const hasSecrets = messages.some((msg) => {
-        if (typeof msg.content === 'string') {
-          return /sk-[a-zA-Z0-9]{20,}/i.test(msg.content);
-        }
-        if (Array.isArray(msg.content)) {
-          // Check only text parts for secrets
-          return msg.content.some(
-            (part) =>
-              part.type === 'text' &&
-              typeof part.text === 'string' &&
-              /sk-[a-zA-Z0-9]{20,}/i.test(part.text),
-          );
-        }
-        return false;
-      });
-
-      if (hasSecrets) {
-        responseStream.write(
-          JSON.stringify({
-            error: 'SECRET_DETECTED',
-            message: 'Security warning: API keys detected in message',
-          }),
-        );
-        responseStream.end();
-        return;
-      }
-
-      const apiKey = profile?.apiKey || process.env.OPENROUTER_API_KEY;
-
-      if (!apiKey) {
-        console.error('No API key provided');
-        responseStream.write(
-          JSON.stringify({
-            error: 'NO_API_KEY',
-            message: 'No API key provided',
-          }),
-        );
-        responseStream.end();
-        return;
-      }
-
-      console.log('Creating OpenRouter client...');
-      const client = new OpenRouter({
-        apiKey,
-        httpReferer:
-          process.env.OPENROUTER_APP_URL || 'https://vaultmind.arciniega.io',
-        xTitle: process.env.OPENROUTER_APP_NAME || 'Vaultmind',
-      });
-
-      const maxMessages = profile?.chatMemory || 12;
-      const windowedMessages = messages.slice(-maxMessages);
-
-      const systemPrompt =
-        profile?.customSystemPrompt || 'You are a helpful AI assistant.';
-
-      const messagesWithSystem = [
-        { role: 'system' as const, content: systemPrompt },
-        ...windowedMessages,
-      ];
-
-      const params: any = {
-        model: profile?.model || 'anthropic/claude-sonnet-4.5',
-        messages: messagesWithSystem,
-        stream: true,
-        temperature: profile?.temperature ?? 1,
-        top_p: profile?.topP ?? 1,
-        ...(profile?.maxTokens && { max_tokens: profile.maxTokens }),
+      const { messages, profile } = body as {
+        messages: Message[];
+        profile?: Profile;
       };
 
-      console.log('Sending request to OpenRouter...');
-      const stream = await client.chat.send(params);
+      // 1. Transform UI messages to API messages (handling attachments)
+      const apiMessages = transformMessagesForAPI(messages);
 
-      console.log('Streaming response...');
-      for await (const chunk of stream as any) {
-        const content = chunk.choices?.[0]?.delta?.content;
+      // 2. Validate the transformed messages
+      const validated = validateChatRequest({ messages: apiMessages });
 
-        if (content) {
-          const data = JSON.stringify({ content, done: false });
-          responseStream.write(`data: ${data}\n\n`);
+      // Detect secrets in all messages
+      const secretMatches = detectSecretsInMessages(
+        validated.messages.filter(
+          (message) => message.role === 'user' || message.role === 'system',
+        ),
+      );
+
+      if (secretMatches.length > 0) {
+        const firstMatch = secretMatches[0]!;
+        const messageNum =
+          firstMatch.messageIndex !== undefined
+            ? firstMatch.messageIndex + 1
+            : 'unknown';
+
+        responseStream.write(
+          createUserError(
+            `Security warning: Detected ${firstMatch.pattern} in message ${messageNum}. Please remove all API keys, tokens, and credentials before submitting.`,
+            'SECRET_DETECTED',
+            `Found ${secretMatches.length} potential secret(s)`,
+          ),
+          { status: 400 },
+        );
+        responseStream.end();
+        return;
+      }
+
+      // Validate API key if provided by user
+      if (profile?.apiKey) {
+        // Basic validation - check if key looks valid
+        if (!profile.apiKey.startsWith('sk-or-')) {
+          responseStream.write(
+            createUserError(
+              'Invalid API key format. OpenRouter keys should start with "sk-or-"',
+              'INVALID_API_KEY',
+              'Please check your API key',
+            ),
+            { status: 400 },
+          );
+          responseStream.end();
+          return;
         }
       }
 
-      const doneData = JSON.stringify({ content: '', done: true });
-      responseStream.write(`data: ${doneData}\n\n`);
+      const maxMessages = profile?.chatMemory || 12;
+      const windowedMessages = applyContextWindow(
+        apiMessages as Message[],
+        maxMessages,
+      );
 
-      responseStream.end();
-      console.log('Stream completed successfully');
+      // 3. Pass to OpenRouter
+      await streamChatCompletionToNodeResponse(
+        responseStream,
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        windowedMessages as any[],
+        profile,
+      );
     } catch (error) {
-      console.error('Chat stream error:', error);
-
-      const errorMessage =
-        error instanceof Error ? error.message : 'Unknown error';
-
-      try {
+      // Handle validation errors
+      if (error && typeof error === 'object' && 'issues' in error) {
         responseStream.write(
-          JSON.stringify({
-            error: 'STREAM_ERROR',
-            message: errorMessage,
-          }),
+          /*  */
+          createUserError(
+            'Invalid request format',
+            'VALIDATION_ERROR',
+            'Please check your message format',
+          ),
+          { status: 400 },
         );
-      } catch (writeError) {
-        console.error('Error writing error response:', writeError);
+        responseStream.end();
+        return;
       }
 
+      // Handle all other errors
+      console.error('Chat API error:', error);
+
+      // Handle API key errors specifically
+      if (error instanceof Error && error.message.includes('401')) {
+        responseStream.write(
+          createUserError(
+            'Invalid or expired API key',
+            'AUTHENTICATION_ERROR',
+            'Please check your OpenRouter API key in profile settings',
+          ),
+          { status: 401 },
+        );
+        responseStream.end();
+        return;
+      }
+
+      responseStream.write(
+        createUserError(
+          sanitizeError(error),
+          'INTERNAL_ERROR',
+          'An error occurred while processing your request',
+        ),
+        { status: 500 },
+      );
       responseStream.end();
     }
   },

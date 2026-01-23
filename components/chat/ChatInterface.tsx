@@ -134,7 +134,7 @@ export function ChatInterface({
 
       try {
         const response = await fetch(
-          /* process.env.NEXT_PUBLIC_CHAT_STREAM_URL || */ '/api/chat',
+          process.env.NEXT_PUBLIC_CHAT_STREAM_URL || '/api/chat',
           {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -252,7 +252,7 @@ export function ChatInterface({
 
     try {
       const response = await fetch(
-        /* process.env.NEXT_PUBLIC_CHAT_STREAM_URL || */ '/api/chat',
+        process.env.NEXT_PUBLIC_CHAT_STREAM_URL || '/api/chat',
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
