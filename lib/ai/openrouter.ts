@@ -21,7 +21,46 @@ export async function streamChatCompletionToNodeResponse(
       ? profile.customSystemPrompt
       : DEFAULT_SYSTEM_PROMPT;
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  /* const data = await client.completions.generate({
+    model: profile?.model || env.OPENROUTER_MODEL,
+    prompt: systemPrompt,
+    // messages: [{ role: 'system', content: systemPrompt }, ...messages],
+    stream: true,
+    temperature: profile?.temperature ?? env.OPENROUTER_TEMPERATURE,
+    topP: profile?.topP ?? env.OPENROUTER_TOP_P,
+    frequencyPenalty:
+      profile?.frequencyPenalty ?? env.OPENROUTER_FREQUENCY_PENALTY,
+    presencePenalty:
+      profile?.presencePenalty ?? env.OPENROUTER_PRESENCE_PENALTY,
+    maxTokens: profile?.maxTokens || env.OPENROUTER_MAX_TOKENS || undefined,
+    // transforms: ['middle-out'],
+    ...(profile?.enableReasoning && {
+      reasoning: {
+        effort: profile?.reasoningEffort || 'medium',
+      },
+    }),
+  }); */
+
+  const newStream = await client.chat.send({
+    model: profile?.model || env.OPENROUTER_MODEL,
+    messages: [{ role: 'system', content: systemPrompt }, ...messages],
+    stream: true,
+    temperature: profile?.temperature ?? env.OPENROUTER_TEMPERATURE,
+    topP: profile?.topP ?? env.OPENROUTER_TOP_P,
+    frequencyPenalty:
+      profile?.frequencyPenalty ?? env.OPENROUTER_FREQUENCY_PENALTY,
+    presencePenalty:
+      profile?.presencePenalty ?? env.OPENROUTER_PRESENCE_PENALTY,
+    maxTokens: profile?.maxTokens || env.OPENROUTER_MAX_TOKENS || undefined,
+    // transforms: ['middle-out'],
+    ...(profile?.enableReasoning && {
+      reasoning: {
+        effort: profile?.reasoningEffort || 'medium',
+      },
+    }),
+  });
+
+  /* // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const stream = await (client.chat as any).completions.create({
     model: profile?.model || env.OPENROUTER_MODEL,
     messages: [{ role: 'system', content: systemPrompt }, ...messages],
@@ -39,13 +78,13 @@ export async function streamChatCompletionToNodeResponse(
         effort: profile?.reasoningEffort || 'medium',
       },
     }),
-  });
+  }); */
 
   console.log('Streaming response...');
 
   try {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    for await (const chunk of stream as any) {
+    for await (const chunk of newStream) {
       const content = chunk.choices?.[0]?.delta?.content;
 
       if (content) {
