@@ -21,14 +21,11 @@ export function safeParseChatRequest(data: unknown) {
  * Called at server startup to fail fast
  */
 const EnvSchema = z.object({
-  OPENROUTER_API_KEY: z
-    .string()
-    .min(1, 'OpenRouter API key is required')
-    .optional(),
+  OPENROUTER_API_KEY: z.string().optional(),
   OPENROUTER_MODEL: z.string().default('anthropic/claude-sonnet-4.5'),
 
   // App configuration
-  OPENROUTER_APP_URL: z.string().url().default('http://localhost:3000'),
+  OPENROUTER_APP_URL: z.url().default('http://localhost:3000'),
   OPENROUTER_APP_NAME: z.string().default('Vaultmind'),
 
   // Model parameters
