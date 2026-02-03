@@ -5,6 +5,7 @@ import { FileUpload } from './FileUpload';
 import { AttachmentPreview } from './AttachmentPreview';
 import { Attachment } from '@/lib/types/chat';
 
+const MAX_DRAFT_LENGTH = 10_000;
 const DRAFT_KEY = 'vaultmind-chat-draft';
 
 interface MessageInputProps {
@@ -79,19 +80,38 @@ export function MessageInput({
     });
   };
 
+  const saveDraft = (value: string) => {
+    try {
+      localStorage.setItem(DRAFT_KEY, value);
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'QuotaExceededError') {
+        console.warn('Draft too large, clearing stored draft');
+        localStorage.removeItem(DRAFT_KEY);
+      }
+    }
+  };
+
   useEffect(() => {
-    const saved = localStorage.getItem(DRAFT_KEY);
-    if (saved) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setInput(saved);
-      onDirtyChange?.(true);
+    try {
+      const saved = localStorage.getItem(DRAFT_KEY);
+      if (saved) {
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setInput(saved);
+        onDirtyChange?.(true);
+      }
+    } catch {
+      // localStorage unavailable (private mode, disabled, etc.)
     }
   }, []);
 
   useEffect(() => {
-    if (input.trim()) {
-      localStorage.setItem(DRAFT_KEY, input);
-    }
+    const handler = setTimeout(() => {
+      const trimmed = input.trim();
+      if (!trimmed || trimmed.length > MAX_DRAFT_LENGTH) return;
+      saveDraft(trimmed);
+    }, 300);
+
+    return () => clearTimeout(handler);
   }, [input]);
 
   return (
