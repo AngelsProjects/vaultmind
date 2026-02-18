@@ -49,6 +49,14 @@ export const POPULAR_MODELS: ModelInfo[] = [
     supportsReasoning: true,
   },
   {
+    id: 'anthropic/claude-sonnet-4.6',
+    name: 'Claude Sonnet 4.6',
+    provider: 'Anthropic',
+    contextWindow: 1000000,
+    supportsVision: true,
+    supportsReasoning: true,
+  },
+  {
     id: 'anthropic/claude-sonnet-4.5',
     name: 'Claude Sonnet 4.5',
     provider: 'Anthropic',

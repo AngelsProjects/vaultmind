@@ -22,7 +22,7 @@ export function safeParseChatRequest(data: unknown) {
  */
 const EnvSchema = z.object({
   OPENROUTER_API_KEY: z.string().optional(),
-  OPENROUTER_MODEL: z.string().default('anthropic/claude-sonnet-4.5'),
+  OPENROUTER_MODEL: z.string().default('anthropic/claude-sonnet-4.6'),
 
   // App configuration
   OPENROUTER_APP_URL: z.url().default('http://localhost:3000'),

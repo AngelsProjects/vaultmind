@@ -60,7 +60,7 @@ export type ReasoningEffort = z.infer<typeof ReasoningEffortSchema>;
 export const DEFAULT_PROFILE: Omit<Profile, 'id' | 'createdAt' | 'updatedAt'> =
   {
     name: 'Default Profile',
-    model: 'anthropic/claude-sonnet-4.5',
+    model: 'anthropic/claude-sonnet-4.6',
     provider: 'auto',
     fileParserEngine: 'native',
     enableReasoning: false,
@@ -87,7 +87,7 @@ export const PRESET_PROFILES: Array<
 > = [
   {
     name: 'Staff Software Engineer (Coder)',
-    model: 'anthropic/claude-sonnet-4.5',
+    model: 'anthropic/claude-sonnet-4.6',
     provider: 'auto',
     fileParserEngine: 'native',
     enableReasoning: true,
@@ -106,14 +106,14 @@ export const PRESET_PROFILES: Array<
     chatMemory: 20,
     webSearch: false,
     pinnedModels: [
-      'anthropic/claude-sonnet-4.5',
+      'anthropic/claude-sonnet-4.6',
       'openai/gpt-4-turbo',
       'google/gemini-pro-1.5',
     ],
   },
   {
     name: 'Staff Software Engineer (Coder - Mailchimp)',
-    model: 'anthropic/claude-sonnet-4.5',
+    model: 'anthropic/claude-sonnet-4.6',
     provider: 'auto',
     fileParserEngine: 'native',
     enableReasoning: true,
@@ -132,14 +132,14 @@ export const PRESET_PROFILES: Array<
     chatMemory: 20,
     webSearch: false,
     pinnedModels: [
-      'anthropic/claude-sonnet-4.5',
+      'anthropic/claude-sonnet-4.6',
       'openai/gpt-4-turbo',
       'google/gemini-pro-1.5',
     ],
   },
   {
     name: 'Software Architect Code Reviewer',
-    model: 'anthropic/claude-sonnet-4.5',
+    model: 'anthropic/claude-sonnet-4.6',
     provider: 'auto',
     fileParserEngine: 'native',
     enableReasoning: true,
@@ -158,7 +158,7 @@ export const PRESET_PROFILES: Array<
     chatMemory: 10,
     webSearch: false,
     pinnedModels: [
-      'anthropic/claude-sonnet-4.5',
+      'anthropic/claude-sonnet-4.6',
       'openai/gpt-4-turbo',
       'google/gemini-pro-1.5',
     ],
@@ -185,13 +185,13 @@ export const PRESET_PROFILES: Array<
     webSearch: true,
     pinnedModels: [
       'google/gemini-3-pro-preview',
-      'anthropic/claude-sonnet-4.5',
+      'anthropic/claude-sonnet-4.6',
       'openai/gpt-4-turbo',
     ],
   },
   {
     name: 'Expert Software Architect (Documentation Focused)',
-    model: 'anthropic/claude-sonnet-4.5',
+    model: 'anthropic/claude-sonnet-4.6',
     provider: 'auto',
     fileParserEngine: 'native',
     enableReasoning: true,
@@ -210,14 +210,14 @@ export const PRESET_PROFILES: Array<
     chatMemory: 15,
     webSearch: false,
     pinnedModels: [
-      'anthropic/claude-sonnet-4.5',
+      'anthropic/claude-sonnet-4.6',
       'openai/gpt-4-turbo',
       'google/gemini-pro-1.5',
     ],
   },
   {
     name: 'Staff Software Engineer',
-    model: 'anthropic/claude-sonnet-4.5',
+    model: 'anthropic/claude-sonnet-4.6',
     provider: 'auto',
     fileParserEngine: 'native',
     enableReasoning: true,
@@ -241,7 +241,7 @@ export const PRESET_PROFILES: Array<
     chatMemory: 15,
     webSearch: false,
     pinnedModels: [
-      'anthropic/claude-sonnet-4.5',
+      'anthropic/claude-sonnet-4.6',
       'openai/gpt-4-turbo',
       'google/gemini-pro-1.5',
     ],
@@ -274,7 +274,7 @@ You provide strategic insights backed by research and best practices.`,
     topA: 0.0,
     chatMemory: 20,
     webSearch: true,
-    pinnedModels: ['openai/gpt-4-turbo', 'anthropic/claude-sonnet-4.5'],
+    pinnedModels: ['openai/gpt-4-turbo', 'anthropic/claude-sonnet-4.6'],
   },
   {
     name: 'Expert Product Investigator',
@@ -306,7 +306,7 @@ You approach problems methodically, asking clarifying questions and providing co
     webSearch: true,
     pinnedModels: [
       'google/gemini-pro-1.5',
-      'anthropic/claude-sonnet-4.5',
+      'anthropic/claude-sonnet-4.6',
       'openai/gpt-4-turbo',
     ],
   },

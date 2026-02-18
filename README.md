@@ -154,7 +154,7 @@ img-src 'self' data: blob:;
 | Variable | Required | Default | Description |
 |----------|----------|---------|-------------|
 | `OPENROUTER_API_KEY` | Yes | - | Your OpenRouter API key |
-| `OPENROUTER_MODEL` | No | `anthropic/claude-sonnet-4.5` | Model to use |
+| `OPENROUTER_MODEL` | No | `anthropic/claude-sonnet-4.6` | Model to use |
 | `RATE_LIMIT_PER_MINUTE` | No | `10` | Max requests per minute |
 | `RATE_LIMIT_PER_HOUR` | No | `100` | Max requests per hour |
 
