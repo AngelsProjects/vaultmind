@@ -1,6 +1,6 @@
 'use client';
 
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 import { FiX, FiCopy, FiCheck } from 'react-icons/fi';
 import { useState } from 'react';
 

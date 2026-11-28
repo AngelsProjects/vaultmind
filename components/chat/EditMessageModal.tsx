@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 import { FiX, FiSave } from 'react-icons/fi';
 import { Attachment } from '@/lib/types/chat';
 import { AttachmentPreview } from './AttachmentPreview';

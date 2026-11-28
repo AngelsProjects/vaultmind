@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useMemo } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 import { FiSearch, FiStar, FiX } from 'react-icons/fi';
 import { POPULAR_MODELS, ModelInfo } from '@/lib/constants/models';
 

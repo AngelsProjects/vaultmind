@@ -1,6 +1,6 @@
 'use client';
 
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion } from 'motion/react';
 import { ClearButton } from './ClearButton';
 import { MessageInput } from './MessageInput';
 import { MessageList } from './MessageList';
