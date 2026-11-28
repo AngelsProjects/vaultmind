@@ -1,6 +1,6 @@
 'use client';
 
-import { motion } from 'framer-motion';
+import { motion } from 'motion/react';
 import { FiSun, FiMoon, FiSettings, FiUser } from 'react-icons/fi';
 import { useTheme } from '@/lib/context/ThemeContext';
 import { Profile } from '@/lib/types/profile';

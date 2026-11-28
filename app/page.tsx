@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { motion } from 'framer-motion';
+import { motion } from 'motion/react';
 import { ChatInterface } from '@/components/chat/ChatInterface';
 import { Header } from '@/components/layout/Header';
 import { ProfileManager } from '@/components/profile/ProfileManager';

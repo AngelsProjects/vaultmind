@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 import { FiPlus, FiEdit2, FiTrash2, FiX, FiCopy } from 'react-icons/fi';
 import { Profile, DEFAULT_PROFILE } from '@/lib/types/profile';
 import {
