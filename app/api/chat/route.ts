@@ -1,142 +1,110 @@
-export const runtime = 'edge';
+import { streamDemoReply } from '@/lib/chat/demo';
+import { ChatError, streamOpenRouterReply } from '@/lib/chat/openrouter';
+import {
+  API_KEY_PATTERN,
+  type ChatEvent,
+  ChatRequestSchema,
+  MAX_BODY_BYTES,
+} from '@/lib/chat/protocol';
+import { detectSecrets } from '@/lib/redaction/redact';
 
-import { NextRequest, NextResponse } from 'next/server';
-import { validateChatRequest } from '@/lib/security/validator';
-import { detectSecretsInMessages } from '@/lib/security/secret-detector';
-import { createUserError, sanitizeError } from '@/lib/security/sanitizer';
-import { /* applyContextWindow, */ transformMessagesForAPI } from '@/lib/ai/context';
-// import { streamChatCompletionWithProfile } from '@/lib/ai/openrouter';
-import { Profile } from '@/lib/types/profile';
-import { Message } from '@/lib/types/chat';
+export const maxDuration = 60;
 
-/**
- * POST /api/chat
- *
- * Accepts conversation history, validates it, checks for secrets,
- * and streams a response from OpenRouter.
- *
- * Request body:
- * {
- *   messages: [{ role: 'user' | 'assistant', content: string }]
- * }
- *
- * Response: Server-Sent Events stream
- */
-export async function POST(request: NextRequest) {
-  try {
-    const body = await request.json();
-    const { messages, profile } = body as {
-      messages: Message[];
-      profile?: Profile;
-    };
+const NO_STORE = { 'Cache-Control': 'no-store, no-transform' };
 
-    // 1. Transform UI messages to API messages (handling attachments)
-    const apiMessages = transformMessagesForAPI(messages);
+const reject = (status: number, error: string) =>
+  Response.json({ error }, { status, headers: NO_STORE });
 
-    // 2. Validate the transformed messages
-    const validated = validateChatRequest({ messages: apiMessages });
+/** Never forwards or logs the cause: it could contain part of a prompt or a key. */
+const publicMessage = (error: unknown) =>
+  error instanceof ChatError
+    ? error.message
+    : 'The reply could not be completed. Try again.';
 
-    // Detect secrets in all messages
-    const secretMatches = detectSecretsInMessages(
-      validated.messages.filter(
-        (message) => message.role === 'user' || message.role === 'system',
-      ),
-    );
+function eventStream(reply: AsyncGenerator<string>, cancel: () => void) {
+  const encoder = new TextEncoder();
+  const encode = (event: ChatEvent) =>
+    encoder.encode(`data: ${JSON.stringify(event)}\n\n`);
 
-    if (secretMatches.length > 0) {
-      const firstMatch = secretMatches[0]!;
-      const messageNum =
-        firstMatch.messageIndex !== undefined
-          ? firstMatch.messageIndex + 1
-          : 'unknown';
-
-      return NextResponse.json(
-        createUserError(
-          `Security warning: Detected ${firstMatch.pattern} in message ${messageNum}. Please remove all API keys, tokens, and credentials before submitting.`,
-          'SECRET_DETECTED',
-          `Found ${secretMatches.length} potential secret(s)`,
-        ),
-        { status: 400 },
-      );
-    }
-
-    // Validate API key if provided by user
-    if (profile?.apiKey) {
-      // Basic validation - check if key looks valid
-      if (!profile.apiKey.startsWith('sk-or-')) {
-        return NextResponse.json(
-          createUserError(
-            'Invalid API key format. OpenRouter keys should start with "sk-or-"',
-            'INVALID_API_KEY',
-            'Please check your API key',
-          ),
-          { status: 400 },
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      try {
+        const { done, value } = await reply.next();
+        controller.enqueue(
+          encode(done ? { type: 'done' } : { type: 'delta', text: value }),
         );
+        if (done) controller.close();
+      } catch (error) {
+        controller.enqueue(
+          encode({ type: 'error', message: publicMessage(error) }),
+        );
+        controller.close();
       }
+    },
+    cancel,
+  });
+}
+
+/** Counts bytes as they arrive, because Content-Length can be missing or false. */
+async function readBody(request: Request): Promise<string | null> {
+  const reader = request.body?.getReader();
+  if (!reader) return '';
+  const decoder = new TextDecoder();
+  let text = '';
+  let size = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) return text + decoder.decode();
+    size += value.byteLength;
+    if (size > MAX_BODY_BYTES) {
+      await reader.cancel();
+      return null;
     }
-
-    // const maxMessages = profile?.chatMemory || 12;
-   /*  const windowedMessages = applyContextWindow(
-      apiMessages as Message[],
-      maxMessages,
-    ); */
-
-   /*  // 3. Pass to OpenRouter
-    const stream = await streamChatCompletionWithProfile(
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      windowedMessages as any[],
-      profile,
-    ); */
-
-    return new Response('Not implemented', {
-      headers: {
-        'Content-Type': 'text/event-stream',
-        'Cache-Control': 'no-cache, no-transform',
-        Connection: 'keep-alive',
-      },
-    });
-  } catch (error) {
-    // Handle validation errors
-    if (error && typeof error === 'object' && 'issues' in error) {
-      return NextResponse.json(
-        createUserError(
-          'Invalid request format',
-          'VALIDATION_ERROR',
-          'Please check your message format',
-        ),
-        { status: 400 },
-      );
-    }
-
-    // Handle all other errors
-    console.error('Chat API error:', error);
-
-    // Handle API key errors specifically
-    if (error instanceof Error && error.message.includes('401')) {
-      return NextResponse.json(
-        createUserError(
-          'Invalid or expired API key',
-          'AUTHENTICATION_ERROR',
-          'Please check your OpenRouter API key in profile settings',
-        ),
-        { status: 401 },
-      );
-    }
-
-    return NextResponse.json(
-      createUserError(
-        sanitizeError(error),
-        'INTERNAL_ERROR',
-        'An error occurred while processing your request',
-      ),
-      { status: 500 },
-    );
+    text += decoder.decode(value, { stream: true });
   }
 }
 
-/**
- * Reject all other HTTP methods
- */
-export async function GET() {
-  return NextResponse.json({ error: 'Method not allowed' }, { status: 405 });
+export async function POST(request: Request): Promise<Response> {
+  const body = await readBody(request);
+  if (body === null) {
+    return reject(413, 'This conversation is too long. Start a new one.');
+  }
+
+  let json: unknown;
+  try {
+    json = JSON.parse(body);
+  } catch {
+    return reject(400, 'The request is not valid JSON.');
+  }
+  const parsed = ChatRequestSchema.safeParse(json);
+  if (!parsed.success) return reject(400, 'The request is not valid.');
+  const chat = parsed.data;
+
+  // The browser already masked everything. This catches a client that did not.
+  if (chat.messages.some(({ content }) => detectSecrets(content).length > 0)) {
+    return reject(422, 'The message still contains a secret, so it was not sent.');
+  }
+
+  const abort = new AbortController();
+  const signal = AbortSignal.any([request.signal, abort.signal]);
+  let reply: AsyncGenerator<string>;
+
+  if (chat.mode === 'demo') {
+    reply = streamDemoReply(chat.messages);
+  } else {
+    const apiKey = request.headers.get('authorization')?.replace(/^Bearer /, '');
+    if (!apiKey || !API_KEY_PATTERN.test(apiKey)) {
+      return reject(401, 'Add a valid OpenRouter key in Settings, or use demo mode.');
+    }
+    try {
+      reply = await streamOpenRouterReply(chat, apiKey, signal);
+    } catch (error) {
+      const status = error instanceof ChatError ? error.status : 502;
+      return reject(status, publicMessage(error));
+    }
+  }
+
+  return new Response(eventStream(reply, () => abort.abort()), {
+    headers: { ...NO_STORE, 'Content-Type': 'text/event-stream' },
+  });
 }

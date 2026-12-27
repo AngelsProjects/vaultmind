@@ -1,22 +1,18 @@
-import { defineConfig } from 'vitest/config';
+import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
-import { fileURLToPath } from 'url';
+import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   plugins: [react()],
   test: {
-    environment: 'happy-dom', // Changed from 'jsdom'
-    globals: true,
+    environment: 'happy-dom',
     setupFiles: ['./test/setup.ts'],
     coverage: {
       provider: 'v8',
-      reporter: ['text', 'json', 'html'],
-      exclude: ['node_modules/', 'test/', '**/*.config.*', '**/types/**'],
+      include: ['app/**', 'components/**', 'lib/**', 'proxy.ts'],
     },
   },
   resolve: {
-    alias: {
-      '@': fileURLToPath(new URL('./', import.meta.url)),
-    },
+    alias: { '@': fileURLToPath(new URL('./', import.meta.url)) },
   },
 });
