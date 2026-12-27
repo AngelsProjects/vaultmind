@@ -52,3 +52,7 @@ pnpm check:models   # compares the model list with the live OpenRouter catalog
 ```
 
 Every credential in the tests is invented and assembled at runtime ([`lib/redaction/fixtures.ts`](lib/redaction/fixtures.ts)), so no complete token appears in the source.
+
+## License
+
+[MIT](LICENSE)

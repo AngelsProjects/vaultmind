@@ -2,6 +2,7 @@
   "name": "vaultmind",
   "version": "0.2.0",
   "private": true,
+  "license": "MIT",
   "description": "Find and mask secrets before a prompt leaves your browser",
   "engines": {
     "node": ">=22"
