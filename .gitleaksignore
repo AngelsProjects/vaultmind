@@ -1,0 +1,6 @@
+# Invented values from early tests and sample text, reviewed by hand on 2026-12-27.
+163f2eae80d95c41f13ab967f7030f8e65cdab55:lib/constants/test-messages.ts:curl-auth-header:411
+ef36975e071a00343dab7a01d5b17b613d593eeb:lib/security/__tests__/sanitizer.test.ts:generic-api-key:55
+ef36975e071a00343dab7a01d5b17b613d593eeb:lib/security/__tests__/secret-detector.test.ts:generic-api-key:116
+ef36975e071a00343dab7a01d5b17b613d593eeb:lib/security/__tests__/secret-detector.test.ts:generic-api-key:19
+ef36975e071a00343dab7a01d5b17b613d593eeb:lib/security/__tests__/secret-detector.test.ts:jwt:44

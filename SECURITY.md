@@ -1,99 +1,41 @@
-# Security Policy
+# Security
 
-## Threat Model
+## What Vaultmind protects
 
-Vaultmind is designed to protect against:
+It reduces the chance of sending a credential to an AI provider by accident. The browser masks what it recognizes, and the server scans the text again and refuses the request if a recognizable secret is still there.
 
-1. **Conversation Data Leakage**
-   - Mitigation: Zero persistence, memory-only storage
-   - Verification: No database dependencies, no browser storage APIs
+## Where the data goes
 
-2. **API Key Exposure**
-   - Mitigation: Server-side only API calls, environment variables
-   - Verification: Bundle analysis, E2E tests
+| Data | Browser | This app's server | OpenRouter and the model |
+| --- | --- | --- | --- |
+| Text you type | In memory, until you send or reload | Never, except the masked version | Masked version only |
+| Detected secrets | In memory, to reuse placeholders, until you start a new chat or reload | Never | Never |
+| Conversation | In memory: your messages already masked, replies as they arrived | Passes through, not stored or logged by the app | Subject to their own policies |
+| Your OpenRouter key | In memory, until you return to demo mode or reload | Passes through on each request, not stored or logged by the app | Used to authenticate |
 
-3. **Secret Leakage in Prompts**
-   - Mitigation: Regex-based detection, hard blocking
-   - Verification: Unit tests for common secret patterns
+The app writes nothing to `localStorage`, `sessionStorage`, IndexedDB or cookies. Version 0.1 did keep the API key in `localStorage`, only lightly obfuscated, along with drafts. This version deletes those entries when it opens.
 
-4. **Rate Limit Bypass**
-   - Mitigation: IP-based in-memory rate limiting
-   - Verification: Integration tests
+In demo mode, nothing goes to OpenRouter.
 
-5. **XSS Attacks**
-   - Mitigation: React auto-escaping, CSP headers
-   - Verification: Penetration testing
+## Known limits
 
-6. **MITM Attacks**
-   - Mitigation: HTTPS only, HSTS headers
-   - Verification: Security header audits
+- **Detection is based on patterns.** A secret with no known prefix and no telling context, such as a password alone on a line or an unquoted one made only of letters that looks like a word or a type name, may not be found. Neither is one that is encoded or split across lines. Personal data is out of scope.
+- **A few values can be cut short.** In running text, punctuation at the end of an unquoted password is taken as part of the sentence and stays visible. The opposite also happens: some harmless code is masked.
+- **Only recognized text is masked.** User names, host names and internal URLs stay visible.
+- **Replies are shown as they arrive.** They are masked only when they are sent back as conversation history.
+- **Your key passes through the server** in live mode. If you do not trust whoever runs a copy, use demo mode, or run it yourself.
+- **There is no rate limit.** The server has no paid key to drain, but a public deployment should set limits at the hosting platform.
+- **Hosting platforms may keep their own access logs.** The app sends message text and keys in the request body and headers, never in the URL.
 
-## Security Best Practices
+## Protections in the code
 
-### For Users
+- The server never reads an OpenRouter key from its environment, so visitors cannot spend the owner's credit. A test covers this.
+- The Content Security Policy uses a nonce per request with `strict-dynamic`. Connections are limited to the same origin.
+- Images in replies are not rendered. Otherwise a manipulated reply could send conversation text to another site through an image address.
+- Provider errors are replaced with fixed messages, because the original could include part of a prompt.
+- Requests are validated with Zod, limited to 500 KB and to a fixed list of models.
+- Detection patterns are tested against input designed to make regular expressions slow.
 
-- Never paste API keys, tokens, or credentials into the chat
-- Review all AI-generated code before running in production
-- Use a dedicated OpenRouter API key (not your main key)
-- Set spending limits on your OpenRouter account
-- Clear conversations regularly (click "Clear" button)
-- Close the tab when done to ensure memory is freed
+## Reporting a problem
 
-### For Developers
-
-- Never commit `.env.local` to version control
-- Rotate API keys immediately if exposed
-- Review all dependencies for vulnerabilities (`npm audit`)
-- Keep Next.js and React updated
-- Monitor OpenRouter usage for anomalies
-- Test secret detection patterns regularly
-
-## Reporting Vulnerabilities
-
-**DO NOT** open public issues for security vulnerabilities.
-
-Email: [your-security-email]
-
-Include:
-- Description of the vulnerability
-- Steps to reproduce
-- Potential impact
-- Suggested fix (if any)
-
-Response time: 48 hours
-
-## Supported Versions
-
-| Version | Supported |
-|---------|-----------|
-| 0.1.x   | ✅ Yes    |
-
-## Known Limitations
-
-1. **In-Memory Rate Limiting**: Resets on server restart
-2. **Secret Detection**: Regex-based, may have false negatives
-3. **Token Estimation**: Approximate, not exact
-4. **Browser Crash Recovery**: No conversation recovery (by design)
-
-## Security Checklist
-
-Before deploying to production:
-
-- [ ] Environment variables set correctly
-- [ ] HTTPS enabled
-- [ ] Security headers configured
-- [ ] Rate limiting tested
-- [ ] Secret detection tested
-- [ ] API key rotation plan in place
-- [ ] Monitoring configured
-- [ ] Backup API key stored securely
-
-## Incident Response
-
-If a security incident occurs:
-
-1. Immediately rotate all API keys
-2. Review OpenRouter usage logs
-3. Check for unauthorized access
-4. Update dependencies if vulnerability found
-5. Notify users if data may be affected (though no data is persisted)
+Please do not open a public issue. Use **Report a vulnerability** in the repository's Security tab.

@@ -1,42 +1,23 @@
 import type { Metadata } from 'next';
+import { Schibsted_Grotesk, Sometype_Mono } from 'next/font/google';
+import { connection } from 'next/server';
 import './globals.css';
-import { ThemeProvider } from '@/lib/context/ThemeContext';
+
+const sans = Schibsted_Grotesk({ subsets: ['latin'], variable: '--font-ui' });
+const mono = Sometype_Mono({ subsets: ['latin'], variable: '--font-text' });
 
 export const metadata: Metadata = {
   title: 'Vaultmind',
   description:
-    'Privacy-first, memory-only AI chat workspace for software engineering',
-  robots: 'noindex, nofollow',
+    'Finds keys, tokens and passwords in your prompt and masks them before anything reaches an AI.',
 };
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // proxy.ts creates a CSP nonce per request, so no page can be prerendered.
+  await connection();
   return (
-    <html lang='en' suppressHydrationWarning>
-      <head>
-        {/* Prevent flash of wrong theme */}
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `
-              try {
-                const theme = localStorage.getItem('theme') || 
-                  (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-                if (theme === 'dark') {
-                  document.documentElement.classList.add('dark');
-                } else {
-                  document.documentElement.classList.remove('dark');
-                }
-              } catch (e) {}
-            `,
-          }}
-        />
-      </head>
-      <body className='antialiased'>
-        <ThemeProvider>{children}</ThemeProvider>
-      </body>
+    <html lang='en' className={`${sans.variable} ${mono.variable}`}>
+      <body>{children}</body>
     </html>
   );
 }

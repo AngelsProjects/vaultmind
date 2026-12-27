@@ -1,21 +1,17 @@
 import type { NextConfig } from 'next';
 
+/** The Content-Security-Policy is set in proxy.ts, because it changes per request. */
+const securityHeaders = [
+  { key: 'X-Content-Type-Options', value: 'nosniff' },
+  { key: 'X-Frame-Options', value: 'DENY' },
+  { key: 'Referrer-Policy', value: 'no-referrer' },
+  { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' },
+  { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+];
+
 const nextConfig: NextConfig = {
-  // Disable powered-by header
   poweredByHeader: false,
-
-  serverExternalPackages: ['openai'],
-
-  // TypeScript strict mode
-  typescript: {
-    ignoreBuildErrors: false,
-  },
-
-  // Disable telemetry (privacy-first)
-  // telemetry: false,
-
-  // Enable strict mode for React
-  reactStrictMode: true,
+  headers: async () => [{ source: '/:path*', headers: securityHeaders }],
 };
 
 export default nextConfig;
