@@ -60,6 +60,8 @@ describe('detectSecrets', () => {
     ['YAML without digits', 'password: correcthorsebattery', 'correcthorsebattery'],
     ['escaped JSON with a backslash', '{\\"password\\":\\"p4ss\\\\word12\\"}', 'p4ss\\\\word12'],
     ['letters only, mixed case', 'password: SuperSecretPass', 'SuperSecretPass'],
+    ['letters only, end of sentence', 'password: SuperSecretPass!', 'SuperSecretPass!'],
+    ['.env line with no-break spaces', '\u00a0DB_PASSWORD=ab,cd1234\u00a0', 'ab,cd1234'],
     ['value shaped like a call', 'password: Summer(2024)', 'Summer(2024'],
     ['assignment inside a call', 'token = login(password=abc12345)', 'login(password=abc12345'],
     ['numeric URL password', 'postgres://admin:12345@db/x', '12345'],
@@ -122,6 +124,8 @@ describe('detectSecrets', () => {
       ' -u a:'.repeat(16_000),
       ' '.repeat(100_000),
       '\r'.repeat(480_000),
+      '\u00a0'.repeat(480_000),
+      '\u2028'.repeat(480_000),
       `password: ${'('.repeat(480_000)}x`,
       `password: a1${';'.repeat(480_000)}x`,
       'password'.repeat(12_000),
@@ -188,6 +192,14 @@ describe('redact', () => {
     const { vault } = redact(FAKE.google);
     const { text } = redact(`${FAKE.openaiLegacy}${FAKE.google}${FAKE.github}`, vault);
     expect(detectSecrets(text)).toEqual([]);
+  });
+
+  it.each([
+    ['password', (known: string) => `password=${known}-XyzTail`, 'XyzTail'],
+    ['bearer token', (known: string) => `Bearer ${known}.LongerTailOfToken`, 'LongerTail'],
+  ])('masks a whole %s that starts with a known secret', (_name, write, tail) => {
+    const { vault } = redact('password=abc12345');
+    expect(redact(write('abc12345'), vault).text).not.toContain(tail);
   });
 
   it('does not reuse a placeholder already written in the text', () => {

@@ -19,7 +19,7 @@ In demo mode, nothing goes to OpenRouter.
 
 ## Known limits
 
-- **Detection is based on patterns.** A secret with no known prefix and no telling context, such as a password alone on a line or a short one made only of lowercase letters, is not found. Neither is one that is encoded or split across lines. Personal data is out of scope.
+- **Detection is based on patterns.** A secret with no known prefix and no telling context, such as a password alone on a line or an unquoted one made only of letters that looks like a word or a type name, may not be found. Neither is one that is encoded or split across lines. Personal data is out of scope.
 - **A few values can be cut short.** In running text, punctuation at the end of an unquoted password is taken as part of the sentence and stays visible. The opposite also happens: some harmless code is masked.
 - **Only recognized text is masked.** User names, host names and internal URLs stay visible.
 - **Replies are shown as they arrive.** They are masked only when they are sent back as conversation history.

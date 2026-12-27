@@ -136,22 +136,28 @@ export function redact(text: string, vault: Vault = new Map()): Redaction {
     known.set(value, { id, label: labelOf(id) });
   }
 
-  // Masking a known secret can also expose another one, so repeat until nothing is left.
-  let matches = mergeOverlaps(findKnownSecrets(text, known));
-  while (true) {
-    const remaining = blankOut(text, matches);
-    const detected = detectSecrets(remaining);
-    if (detected.length === 0) break;
-    for (const { id, label, start, end } of detected) {
+  const learn = (found: SecretMatch[]) => {
+    for (const { id, label, start, end } of found) {
       const value = text.slice(start, end);
       if (!known.has(value)) known.set(value, { id, label });
     }
+  };
+
+  // The intact text goes first: a known secret may be only the start of a longer one.
+  // Masking can then expose another secret, so repeat until nothing is left.
+  let matches: SecretMatch[] = [];
+  let remaining = text;
+  while (true) {
+    const detected = detectSecrets(remaining);
+    learn(detected);
     matches = mergeOverlaps([
       ...matches,
       ...detected,
       ...findKnownSecrets(text, known),
     ]);
-    if (blankOut(text, matches) === remaining) break;
+    const blanked = blankOut(text, matches);
+    if (blanked === remaining) break;
+    remaining = blanked;
   }
 
   const nextVault = new Map(vault);

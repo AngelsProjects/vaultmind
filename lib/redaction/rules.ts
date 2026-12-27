@@ -45,7 +45,7 @@ function looksLikeBareSecret(value: string, match: string): boolean {
   if (isProse) return false;
   const isMixedCase = /[a-z]/.test(core) && /[A-Z]/.test(core);
   return isMixedCase
-    ? value === core && /^[A-Za-z_-]{8,}$/.test(core)
+    ? core === trimEnd(value, '.!?:') && /^[A-Za-z_-]{8,}$/.test(core)
     : /^[a-z_-]{12,}$/.test(core);
 }
 
@@ -166,7 +166,7 @@ export const SECRET_RULES: readonly SecretRule[] = [
     label: 'Password or secret',
     // A .env line: the value runs to the end of the line, whatever it contains.
     pattern:
-      /^[ \t]*(?:export[ \t]+)?[A-Z0-9_]*(?:API_?KEY|(?:SECRET|ACCESS|PRIVATE|ACCOUNT|ENCRYPTION|SIGNING)_?KEY|PASSPHRASE|PASSWD|PASSWORD|PWD|PASS|SECRET|TOKEN)(?:_(?:BASE|HASH|PROD|PRODUCTION|DEV|STAGING|TEST|LIVE|V?\d+))?=(?:"([^"\r\n]+)"|'([^'\r\n]+)'|((?!["'])[^\s](?:[^\r\n]*?[^\s])??)(?=[ \t]*(?:$|[ \t]#)))/dgm,
+      /^[^\S\r\n\u2028\u2029]*(?:export[^\S\r\n\u2028\u2029]+)?[A-Z0-9_]*(?:API_?KEY|(?:SECRET|ACCESS|PRIVATE|ACCOUNT|ENCRYPTION|SIGNING)_?KEY|PASSPHRASE|PASSWD|PASSWORD|PWD|PASS|SECRET|TOKEN)(?:_(?:BASE|HASH|PROD|PRODUCTION|DEV|STAGING|TEST|LIVE|V?\d+))?=(?:"([^"\r\n]+)"|'([^'\r\n]+)'|((?!["'])[^\s](?:[^\r\n]*?[^\s])??)(?=[^\S\r\n\u2028\u2029]*(?:$|[^\S\r\n\u2028\u2029]#)))/dgm,
     accept: (value) => value.length >= 4 && isLiteral(value),
   },
   {
