@@ -8,7 +8,7 @@ import {
 } from '@/lib/chat/protocol';
 import { detectSecrets } from '@/lib/redaction/redact';
 
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 const NO_STORE = { 'Cache-Control': 'no-store, no-transform' };
 
