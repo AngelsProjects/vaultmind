@@ -10,28 +10,43 @@ export interface SecretRule {
   accept?: (value: string, match: string) => boolean;
 }
 
-const PLACEHOLDER = /^\[[A-Z][A-Z_]*_\d+(?:\]|$)/;
+const PLACEHOLDER = /^\[[A-Z][A-Z_]*_\d+\]?$/;
 
 /** The whole value points at a secret stored elsewhere: ${TOKEN}, <token>, process.env.TOKEN. */
 const REFERENCE =
   /^(?:\$\{?[A-Z_][A-Z0-9_]*\}?|\$\{\w+\}|\$?\{\{[^{}]*\}\}|\$\([^()]*\)|<[^<>]+>|%\w+%|(?:process\.env|import\.meta\.env|os\.environ|os\.getenv)\b[\w.[\]()"']*)$/;
 
+/** getToken(user), Promise<string>, tokens[0]. Digits in the name suggest a password instead. */
 const CALL_OR_TYPE =
-  /^[A-Za-z_$][\w$.]*(?:\([^()]*\)?|<[^()]*|\[[^()]*)[;,)\]}]*$/;
+  /^[A-Za-z_$.]+(?:\((?:[A-Za-z_$'"][\w$.,:'"-]*)?|<[\w$.,<>|[\]]*|\[[\w$.'"]*)$/;
+
+/** Walks back by hand: a regular expression for this is quadratic on long runs. */
+function trimEnd(value: string, characters: string): string {
+  let end = value.length;
+  while (end > 0 && characters.includes(value.charAt(end - 1))) end--;
+  return value.slice(0, end);
+}
 
 const isReference = (value: string) =>
-  PLACEHOLDER.test(value) || REFERENCE.test(value.replace(/[;,]+$/, ''));
+  PLACEHOLDER.test(trimEnd(value, ';,.)}')) ||
+  REFERENCE.test(trimEnd(value, ';,'));
 
 const isLiteral = (value: string) => /\S/.test(value) && !isReference(value);
 
 /** Unquoted text after a keyword may be code or prose, so it has to look like a secret. */
 function looksLikeBareSecret(value: string, match: string): boolean {
-  if (isReference(value) || CALL_OR_TYPE.test(value)) return false;
-  const core = value.replace(/[.!?:,;()[\]{}<>"'`]+$/, '');
+  if (isReference(value) || CALL_OR_TYPE.test(trimEnd(value, ';,)]}'))) {
+    return false;
+  }
+  const core = trimEnd(value, '.!?:,;()[]{}<>"\'`');
   if (core.length < 6) return false;
   if (/[\d!@#$%^*~+]/.test(core)) return true;
   const isProse = /\bis\s+$/i.test(match.slice(0, match.lastIndexOf(value)));
-  return !isProse && /^[a-z_-]{12,}$/.test(core);
+  if (isProse) return false;
+  const isMixedCase = /[a-z]/.test(core) && /[A-Z]/.test(core);
+  return isMixedCase
+    ? value === core && /^[A-Za-z_-]{8,}$/.test(core)
+    : /^[a-z_-]{12,}$/.test(core);
 }
 
 const KEYWORD = String.raw`(?:api[_-]?key|(?:secret|access|private|account|encryption|signing)[_-]?key(?:[_-]base)?|passphrase|passwd|password|pwd|(?<![a-z])pass|secret|token)`;
@@ -123,10 +138,10 @@ export const SECRET_RULES: readonly SecretRule[] = [
     id: 'URL_PASSWORD',
     label: 'Password in a URL',
     // Greedy up to the last @, so passwords containing @ or / are covered.
+    // Skips host:8080/path, where the number is a port.
     pattern:
-      /\b[a-z][a-z0-9+.-]{1,20}:\/\/[^\s:/]{0,256}:([^\s"'`<>]{1,1024})@/dgi,
-    // host:8080/path@version has a port there, not a password.
-    accept: (value) => isLiteral(value) && !/^\d{1,5}(?:[/?#]|$)/.test(value),
+      /\b[a-z][a-z0-9+.-]{1,20}:\/\/[^\s:/]{0,256}:(?!\d{1,5}[/?#])([^\s"'`<>]{1,1024})@/dgi,
+    accept: isLiteral,
   },
   {
     id: 'BASIC_AUTH',
@@ -151,7 +166,7 @@ export const SECRET_RULES: readonly SecretRule[] = [
     label: 'Password or secret',
     // A .env line: the value runs to the end of the line, whatever it contains.
     pattern:
-      /^[^\S\n]*(?:export[^\S\n]+)?[A-Z0-9_]*(?:API_?KEY|(?:SECRET|ACCESS|PRIVATE|ACCOUNT|ENCRYPTION|SIGNING)_?KEY|PASSPHRASE|PASSWD|PASSWORD|PWD|PASS|SECRET|TOKEN)(?:_(?:BASE|HASH|PROD|PRODUCTION|DEV|STAGING|TEST|LIVE|V?\d+))?=(?:"([^"\r\n]+)"|'([^'\r\n]+)'|((?!["'])[^\s](?:[^\r\n]*?[^\s])??))(?=[^\S\n]*(?:$|[^\S\n]#)|(?<=["']))/dgm,
+      /^[ \t]*(?:export[ \t]+)?[A-Z0-9_]*(?:API_?KEY|(?:SECRET|ACCESS|PRIVATE|ACCOUNT|ENCRYPTION|SIGNING)_?KEY|PASSPHRASE|PASSWD|PASSWORD|PWD|PASS|SECRET|TOKEN)(?:_(?:BASE|HASH|PROD|PRODUCTION|DEV|STAGING|TEST|LIVE|V?\d+))?=(?:"([^"\r\n]+)"|'([^'\r\n]+)'|((?!["'])[^\s](?:[^\r\n]*?[^\s])??)(?=[ \t]*(?:$|[ \t]#)))/dgm,
     accept: (value) => value.length >= 4 && isLiteral(value),
   },
   {

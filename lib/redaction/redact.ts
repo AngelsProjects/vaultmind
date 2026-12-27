@@ -73,10 +73,18 @@ function detectOnce(text: string): SecretMatch[] {
   return mergeOverlaps(matches);
 }
 
-/**
- * Blanks out what it found and looks again, because removing one token can expose
- * the start of another that was glued to it.
- */
+/** Same length, so positions still refer to the original text. */
+function blankOut(text: string, matches: SecretMatch[]): string {
+  const parts: string[] = [];
+  let cursor = 0;
+  for (const { start, end } of matches) {
+    parts.push(text.slice(cursor, start), ' '.repeat(end - start));
+    cursor = end;
+  }
+  return parts.join('') + text.slice(cursor);
+}
+
+/** Looks again after each pass: removing one token can expose another glued to it. */
 export function detectSecrets(text: string): SecretMatch[] {
   let found: SecretMatch[] = [];
   let remaining = text;
@@ -84,13 +92,7 @@ export function detectSecrets(text: string): SecretMatch[] {
     const next = detectOnce(remaining);
     if (next.length === 0) return found;
     found = mergeOverlaps([...found, ...next]);
-    const parts: string[] = [];
-    let cursor = 0;
-    for (const { start, end } of found) {
-      parts.push(text.slice(cursor, start), ' '.repeat(end - start));
-      cursor = end;
-    }
-    const blanked = parts.join('') + text.slice(cursor);
+    const blanked = blankOut(text, found);
     if (blanked === remaining) return found;
     remaining = blanked;
   }
@@ -128,22 +130,30 @@ const labelOf = (id: string) =>
  * still tell two credentials apart.
  */
 export function redact(text: string, vault: Vault = new Map()): Redaction {
-  const detected = detectSecrets(text);
-
   const known = new Map<string, { id: string; label: string }>();
   for (const [value, placeholder] of vault) {
     const id = idOf(placeholder);
     known.set(value, { id, label: labelOf(id) });
   }
-  for (const { id, label, start, end } of detected) {
-    const value = text.slice(start, end);
-    if (!known.has(value)) known.set(value, { id, label });
+
+  // Masking a known secret can also expose another one, so repeat until nothing is left.
+  let matches = mergeOverlaps(findKnownSecrets(text, known));
+  while (true) {
+    const remaining = blankOut(text, matches);
+    const detected = detectSecrets(remaining);
+    if (detected.length === 0) break;
+    for (const { id, label, start, end } of detected) {
+      const value = text.slice(start, end);
+      if (!known.has(value)) known.set(value, { id, label });
+    }
+    matches = mergeOverlaps([
+      ...matches,
+      ...detected,
+      ...findKnownSecrets(text, known),
+    ]);
+    if (blankOut(text, matches) === remaining) break;
   }
 
-  const matches = mergeOverlaps([
-    ...detected,
-    ...findKnownSecrets(text, known),
-  ]);
   const nextVault = new Map(vault);
   // Also skips numbers already written in the text, so nothing else is mistaken for them.
   const lastNumber = new Map<string, number>();

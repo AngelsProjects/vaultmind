@@ -40,6 +40,7 @@ describe('detectSecrets', () => {
     ['connection string', 'redis://:s3cr3tpw@cache:6379', 's3cr3tpw'],
     ['URL password with an @', 'mysql://root:p@ss1@db/app', 'p@ss1'],
     ['.env value with delimiters', 'DB_PASSWORD=S3cr3t,Pa;ss\\w0"rd', 'S3cr3t,Pa;ss\\w0"rd'],
+    ['.env value with a quote inside', "DB_PASSWORD=ab'cd ef1234", "ab'cd ef1234"],
     ['.env value like a call', 'export DB_PASSWORD=Summer(2024)!', 'Summer(2024)!'],
     ['.env value with spaces', 'DB_PASSWORD=correct horse battery # prod', 'correct horse battery'],
     ['.env value like a variable', 'DB_PASS=$tr0ngPa55word', '$tr0ngPa55word'],
@@ -58,6 +59,12 @@ describe('detectSecrets', () => {
     ['PHP array', "'password' => 'hunter2hunter2'", 'hunter2hunter2'],
     ['YAML without digits', 'password: correcthorsebattery', 'correcthorsebattery'],
     ['escaped JSON with a backslash', '{\\"password\\":\\"p4ss\\\\word12\\"}', 'p4ss\\\\word12'],
+    ['letters only, mixed case', 'password: SuperSecretPass', 'SuperSecretPass'],
+    ['value shaped like a call', 'password: Summer(2024)', 'Summer(2024'],
+    ['assignment inside a call', 'token = login(password=abc12345)', 'login(password=abc12345'],
+    ['numeric URL password', 'postgres://admin:12345@db/x', '12345'],
+    ['URL after one with a port', 'http://a:8080/x,postgres://u:s3cr3tpw@db', 's3cr3tpw'],
+    ['text glued to a placeholder', 'password=[SECRET_1]hunter22', '[SECRET_1]hunter22'],
     ['bare value with a comma', 'login with password=S3cr3t,Pa55 now', 'S3cr3t,Pa55'],
     ['percent-encoded URL', 'postgres://admin:%23Secret99@db:5432/x', '%23Secret99'],
     ['URL user with an @', 'smtp://me@gmail.com:hunter2xyz@smtp.gmail.com:587', 'hunter2xyz'],
@@ -74,7 +81,7 @@ describe('detectSecrets', () => {
     'const apiKey = process.env.API_KEY_V2;',
     'password: string;',
     'interface A { token: Promise<string>; secret: string[] }',
-    'const token = getToken2(user);',
+    'const token = getToken(user2);',
     'API_KEY=${API_KEY_V2}',
     'api_key: <your-key-1>',
     'Send it as a bearer token in the header.',
@@ -114,6 +121,9 @@ describe('detectSecrets', () => {
       'token\\"'.repeat(12_000),
       ' -u a:'.repeat(16_000),
       ' '.repeat(100_000),
+      '\r'.repeat(480_000),
+      `password: ${'('.repeat(480_000)}x`,
+      `password: a1${';'.repeat(480_000)}x`,
       'password'.repeat(12_000),
       'a://:'.repeat(20_000),
       '-----BEGIN PRIVATE KEY-----'.repeat(4_000),
@@ -172,6 +182,12 @@ describe('redact', () => {
     const { text } = redact(FAKE.aws + FAKE.github);
     expect(detectSecrets(text)).toEqual([]);
     expect(text).not.toContain(FAKE.github);
+  });
+
+  it('masks a token that only a known secret was hiding', () => {
+    const { vault } = redact(FAKE.google);
+    const { text } = redact(`${FAKE.openaiLegacy}${FAKE.google}${FAKE.github}`, vault);
+    expect(detectSecrets(text)).toEqual([]);
   });
 
   it('does not reuse a placeholder already written in the text', () => {
